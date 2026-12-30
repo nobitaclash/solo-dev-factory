@@ -1,7 +1,7 @@
 # Uninstall from a repo
 
 - **Slug:** installer-uninstall
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-30)
 - **Risk:** high (deletes files and edits settings inside the user's repo)
 - **Direction:** not needed (command-line only, nothing to choose between visually)
 
