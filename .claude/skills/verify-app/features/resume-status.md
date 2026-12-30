@@ -1,0 +1,24 @@
+# Resume state at session start
+
+## Sub-features
+
+- Print the first 40 lines of `product/STATE.md` when it exists.
+- Print the first 40 lines of `reports/quality-review/STATUS.md` when a quality run is unfinished.
+- Print nothing when neither exists.
+
+## How to get to it (user POV)
+
+Open a new Claude Code session at the repo root. The saved state is already in context, so "continue" or `/next-step` works without pointing at any file.
+
+## Driving it by hand
+
+```bash
+CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/resume-status.sh
+```
+
+End state that proves it: the output contains the lines of this repo's `product/STATE.md`, or is empty in a repo without one.
+
+## Gotchas
+
+- Whether the output reaches the model's context can only be seen in a real session.
+- Long state files are cut at 40 lines.

@@ -1,0 +1,50 @@
+# The pipeline and where state lives
+
+Four stages. The user starts each one; an agent never moves to the next stage on its own.
+
+| Stage | Command | Input | Output | Who decides |
+|---|---|---|---|---|
+| 1. Spec | `/spec <idea>` | an idea | `product/specs/<slug>.md` | user approves |
+| 2. Direction | provided by the installed pack (web: `/mockup <slug>`) | approved spec | `product/direction/<slug>/` with `CHOSEN.md` | user picks |
+| 3. Build | `/build <slug>` | approved spec, chosen direction | branch `feature/<slug>` and a PR | checks decide, user merges |
+| 4. Quality | provided by the installed pack (web: `/quality-loop`) | merged or in-progress work | one fix PR per round | checks decide, user merges |
+
+Work with nothing to choose between (an API, a script, a backend fix) skips stage 2: the spec says `Direction: not needed`.
+
+## State file: `product/STATE.md`
+
+One file, in Git, is the memory between sessions. Every skill reads it on start and updates it when done.
+
+```markdown
+# Product state
+
+acceptance_dir: tests/acceptance
+
+| Slug | Stage | Status | Risk | Branch / PR | Updated | Next action |
+|---|---|---|---|---|---|---|
+| otp-login | build | awaiting merge | high | feature/otp-login · PR #12 | 2026-01-05 | User reviews and merges PR #12 |
+```
+
+- **Stage**: spec · direction · build · quality · done.
+- **Status**: in progress · awaiting approval · approved · awaiting choice · awaiting merge · blocked (reason in the last column).
+- `acceptance_dir` is the folder holding the locked acceptance tests. Default `tests/acceptance`; set it to match the project on the first `/build`.
+
+## Rules for every stage
+
+Anything a hook or `settings.json` already blocks is listed in `.claude/SOLO-DEV-FACTORY.md` and not repeated here. These are the judgment calls nothing enforces yet.
+
+1. Work on a branch, open a PR, the user merges.
+2. Missing product knowledge is asked for at the spec stage, never guessed at the build stage.
+3. Touch test data only.
+4. Three attempts at most for the same failure. After that: stop, set `blocked` with the evidence in STATE.md, tell the user.
+5. A data-structure change is always high risk and must work with the previous version of the code.
+6. A reported check result is one you just ran.
+7. If `.claude/skills/verify-app/SKILL.md` exists, use it to launch the app, drive it and capture evidence.
+8. If the user has to tell an agent the same thing twice, run `/correct` to turn it into something a machine catches.
+9. Talk to the user in the language they write in. Write files in the language the project's own docs use.
+
+## Supporting commands
+
+- `/verify-setup`: once per project; generates the `verify-app` skill.
+- `/correct [mistake]`: turns a repeated mistake into a lint, test or hook.
+- `/next-step`: where things stand and what to do next.
