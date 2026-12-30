@@ -109,6 +109,23 @@ bare="$work/bare"; mkdir -p "$bare"
 check "core-only has no web skill" 0 "$([ ! -e "$bare/.claude/skills/mockup" ] && echo 0 || echo 1)"
 "$root/install.sh" "$bare" --pack nope >/dev/null 2>&1; check "rejects unknown pack" 1 "$?"
 
+echo "self-install"
+# This repo uses its own core. The copy under .claude/ must match core/, or agents here run stale skills.
+stale=0
+if [ -d "$root/.claude" ]; then
+  for part in skills agents hooks; do
+    while IFS= read -r file; do
+      rel="${file#"$root/core/"}"
+      if ! cmp -s "$file" "$root/.claude/$rel"; then
+        echo "  FAIL  .claude/$rel differs from core/$rel (run: ./install.sh . --pack none)"
+        stale=1
+      fi
+    done < <(find "$root/core/$part" -type f)
+  done
+  cmp -s "$root/core/SOLO-DEV-FACTORY.md" "$root/.claude/SOLO-DEV-FACTORY.md" || { echo "  FAIL  .claude/SOLO-DEV-FACTORY.md is stale"; stale=1; }
+fi
+check "installed copy matches core" 0 "$stale"
+
 echo "frontmatter"
 python3 - "$root" <<'PY'
 import glob, os, re, sys

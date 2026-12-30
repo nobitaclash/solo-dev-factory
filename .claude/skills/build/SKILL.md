@@ -1,0 +1,70 @@
+---
+name: build
+description: Build a feature from an approved spec - acceptance tests are written first and locked, a separate agent implements against them, the result is verified independently, and a PR is opened. Stage 3 of the pipeline.
+argument-hint: "<spec slug>"
+disable-model-invocation: true
+---
+
+# Stage 3: Build
+
+Spec to build: `$ARGUMENTS`
+
+Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
+You coordinate: hand work to sub-agents, verify it yourself, and take no agent's self-report as proof.
+
+## Entry conditions
+
+- `product/specs/<slug>.md` has `Status: Approved` and no open question that affects an acceptance scenario.
+- `product/direction/<slug>/CHOSEN.md` exists, or the spec says `Direction: not needed`.
+- If a condition is missing, stop and name the command to run first.
+
+## A. Prepare
+
+- Work on branch `feature/<slug>`, synced with the latest main.
+- If `.claude/skills/verify-app/SKILL.md` exists, use it to launch and drive the app in step D. If not, tell the user `/verify-setup` should be run first, then carry on.
+- Run the existing build, lint, type check and tests and record the starting results. Mark pre-existing failures as pre-existing.
+- Find `acceptance_dir` in `product/STATE.md`. First time: pick the folder that fits how the project organizes tests and write it there.
+
+## B. Write acceptance tests first, then lock them
+
+Call the `acceptance-test-writer` sub-agent. Give it: the spec path, `CHOSEN.md` if present, `acceptance_dir`, and the test tooling the project uses.
+
+When it returns, check for yourself:
+- Every `AC-n` in the spec has at least one test with that ID in its name. Send it back if any is missing.
+- Run the tests: they must **fail because the feature does not exist**, not because of syntax or configuration.
+- The tests check behavior the user sees, not implementation detail.
+
+Commit them alone as `test(<slug>): acceptance tests`. Record the commit in STATE.md, "Next action" column, as `test lock: <hash>`.
+From here `acceptance_dir` is locked.
+
+## C. Implement
+
+Call the `feature-builder` sub-agent (one code-writing agent at a time). Give it: the spec, the chosen direction, `acceptance_dir`, and the list of failing tests.
+
+A hook stops this agent from writing into the locked folder. When it reports that a test is wrong, compare with the spec:
+- The test contradicts the spec: you fix the test, commit it separately, and record the reason and the new lock hash in STATE.md.
+- The spec is ambiguous or a scenario needs to change: stop and ask the user. The contract is not yours to change.
+
+## D. Verify independently
+
+Do this yourself after the builder reports done:
+
+1. `git diff <lock hash> -- <acceptance_dir>` is empty, apart from test fixes you recorded in step C. Any unrecorded change is a failure: back to step C.
+2. Build, lint, type check, the full test suite. Compared with the starting results: no new failures.
+3. Drive the real app through every `AC-n` on the surface the user uses, and read the console and network output. For a web UI, do it at 1440x900 and 390x844.
+4. Read the diff: nothing outside the spec, no keys or secrets, no unneeded dependency.
+5. If the spec is high risk or changes a data structure: check that the previous version of the code still runs against the new data, and write down how to roll back.
+
+On failure go back to step C. The same failure three times: stop, set `blocked` with the evidence, tell the user.
+
+## E. Open the PR
+
+- Push `feature/<slug>` and open a PR into main. The user merges.
+- PR description: link to the spec; a table of each `AC-n` with its test name and result; build, lint and test results; evidence (screenshots or output); risk level; rollback; what could not be checked.
+- Update STATE.md: stage `build`, status `awaiting merge`, PR number.
+- Stop the dev servers, browsers and temporary worktrees you started.
+- Report to the user in a few lines and name the next command.
+
+## Not in this stage
+
+No features beyond the spec. No unrelated large refactor. No deleting, skipping or loosening a test to get green.
