@@ -1,0 +1,118 @@
+# solo-dev-factory
+
+**English** · [Tiếng Việt](README.vi.md)
+
+Skills, sub-agents and hooks for [Claude Code](https://code.claude.com) that take a feature from idea to pull request.
+Built for one developer: you approve the spec, pick the direction, and merge. The agents do the rest.
+
+It replaces the long prompt you keep retyping with a few short commands, and it replaces "please don't do X" with hooks that stop X.
+
+> **Status: early.** The hooks and the installer are covered by tests (`./tests/run.sh`). The skills have not yet been run end to end on a real project. Expect rough edges and please report them.
+
+## How it works
+
+```
+/spec <idea>  ──►  /mockup <slug>  ──►  /build <slug>  ──►  /quality-loop
+   you approve        you pick            you merge the PR     you merge each round's PR
+```
+
+| Command | What it does | Where it stops |
+|---|---|---|
+| `/verify-setup` | Generates a `verify-app` skill for your repo: how to launch the app, drive it like a user, capture evidence, clean up. Runs it once to prove it | Opens a PR |
+| `/spec <idea>` | Writes a spec from a fixed template, with numbered acceptance scenarios and a risk label | Waits for your approval |
+| `/mockup <slug>` *(web pack)* | Builds two runnable mockups and screenshots them on desktop and mobile | Waits for your choice |
+| `/build <slug>` | Writes acceptance tests first and locks them; a separate agent implements against them; the result is verified and a PR is opened | Waits for your merge |
+| `/quality-loop [rounds] [scope]` *(web pack)* | Up to five rounds of three independent testers, one fixer, and re-verification | One PR per round |
+| `/correct [mistake]` | Turns a mistake agents keep repeating into a lint, test or hook | Opens a PR |
+| `/next-step` | Reads the saved state and tells you what to do next, with the exact command | Answers only |
+
+State lives in `product/STATE.md` in your repo, so a new session (or the next day, after your usage limit resets) picks up where the last one stopped: type `/next-step`.
+
+## Install
+
+Requires `bash` and `python3` (on Windows: Git Bash and Python).
+
+```bash
+git clone https://github.com/nobitaclash/solo-dev-factory
+./solo-dev-factory/install.sh /path/to/your/repo
+```
+
+This copies the skills, agents and hooks into `/path/to/your/repo/.claude/` and merges the deny rules and hooks into your existing `.claude/settings.json` without removing anything of yours. Run it again to update.
+
+Options: `--pack web` (default) or `--pack none` for the core only.
+
+Then commit `.claude/`, open Claude Code at the root of your repo, and run:
+
+```
+/verify-setup
+```
+
+## Using it on an existing project
+
+1. Install, then run `/verify-setup` once. On an old project this is the most useful first step: it also shows you immediately if the app no longer builds or starts.
+2. To review and fix what is already there: `/quality-loop 1` for a first round, then look at the PR.
+3. For new features only: `/spec` → `/mockup` → `/build`. Existing features do not need specs written after the fact.
+4. Small fixes: just chat as usual. The hooks still apply.
+
+## What a machine enforces
+
+The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ignore, so anything that can be a check should be a check.
+
+| Rule | Enforced by | Reach |
+|---|---|---|
+| No push to main/master, no force push | `block-main-push.sh` | Every agent `git push` |
+| The builder cannot change the acceptance tests | `protect-acceptance-tests.sh` | File-editing tools. Shell edits are caught by a `git diff` against the lock commit during `/build` |
+| Testers cannot edit source | `reports-only-write.sh` *(web pack)* | File-writing tools; testers may only write under `reports/quality-review/` |
+| No recursive delete, `git reset --hard`, `git clean`, `sudo` | deny rules in `settings.json` | Every agent |
+| No reading or editing `.env` files | deny rules in `settings.json` | Every agent |
+| A new session knows the saved state | `resume-status.sh` | Loaded at session start |
+
+**Known limits.** The two agent-scoped hooks cover the file tools, not shell commands. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
+
+If you prefer agents to push straight to main, remove the `block-main-push.sh` entry from `.claude/settings.json` in your repo.
+
+## Layout
+
+```
+core/         works for any kind of project
+  skills/     spec, build, correct, next-step, verify-setup
+  agents/     acceptance-test-writer, feature-builder
+  hooks/      block-main-push, protect-acceptance-tests, resume-status
+  settings.json
+packs/web/    the stages that depend on the kind of product
+  skills/     mockup, quality-loop
+  agents/     desktop-reviewer, mobile-reviewer, functional-qa, quality-fixer
+  hooks/      reports-only-write
+install.sh    copies core + one pack into a repo's .claude/
+tests/run.sh  tests for the hooks and the installer
+```
+
+### Adding a pack
+
+A pack supplies the two stages the core leaves open:
+
+- **Direction** (stage 2): a skill that produces options for the user to choose from and writes `product/direction/<slug>/CHOSEN.md`.
+- **Quality** (stage 4): a skill that tests the product the way its users experience it and opens fix PRs.
+
+Create `packs/<name>/` with `skills/`, `agents/`, optional `hooks/`, and a `PACK.md`. A game pack, for example, would replace mockups with a playable prototype and the responsive testers with play-testers. Pull requests welcome.
+
+## Using Claude Code subscriptions
+
+Every stage here is started by you, in an ordinary Claude Code session. Nothing in this repo runs agents on a timer or from a script. If you build unattended automation on top of it, read Anthropic's terms for your plan first; API keys are the supported route for that.
+
+## Development
+
+```bash
+./tests/run.sh
+```
+
+## Credits
+
+- The skill, sub-agent and hook layout follows [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios).
+- "Checks before instructions", the per-app verification skill, and `/correct` come from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT). The text here is rewritten, not copied.
+
+Not affiliated with or endorsed by Anthropic.
+
+## License
+
+[MIT](LICENSE)
