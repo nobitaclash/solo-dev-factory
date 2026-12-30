@@ -66,7 +66,7 @@ Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo
 | Luật | Cái gì chặn |
 |---|---|
 | Không push lên main/master, không force push | `block-main-push.sh` |
-| Agent code không sửa được test nghiệm thu | `protect-acceptance-tests.sh` (công cụ sửa tệp; lệnh shell do bước `git diff` trong `/build` bắt) |
+| Không ai sửa được test nghiệm thu khi đang khóa | `protect-acceptance-tests.sh`, bật khi có tệp `product/TEST-LOCK` (chặn công cụ sửa tệp của mọi agent; lệnh shell do bước `git diff` và `git status` trong `/build` bắt) |
 | Tester không sửa source | `reports-only-write.sh` (gói web) |
 | Không xóa đệ quy, `git reset --hard`, `git clean`, `sudo`; không đọc, sửa `.env` | luật cấm trong `settings.json` |
 

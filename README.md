@@ -77,13 +77,13 @@ The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ign
 | Rule | Enforced by | Reach |
 |---|---|---|
 | No push to main/master, no force push | `block-main-push.sh` | Every agent `git push` |
-| The builder cannot change the acceptance tests | `protect-acceptance-tests.sh` | File-editing tools. Shell edits are caught by a `git diff` against the lock commit during `/build` |
+| Nobody edits the acceptance tests while they are locked | `protect-acceptance-tests.sh`, active while `product/TEST-LOCK` exists | File-editing tools, every agent. Shell edits are caught by `git diff` and `git status` checks against the lock commit during `/build` |
 | Testers cannot edit source | `reports-only-write.sh` *(web pack)* | File-writing tools; testers may only write under `reports/quality-review/` |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | deny rules in `settings.json` | Every agent |
 | No reading or editing `.env` files | deny rules in `settings.json` | Every agent |
 | A new session knows the saved state | `resume-status.sh` | Loaded at session start |
 
-**Known limits.** The two agent-scoped hooks cover the file tools, not shell commands. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
+**Known limits.** The test lock and the tester hook cover the file tools, not shell commands. The tester hook (`reports-only-write.sh`) is declared in the tester agents' own files; a hook declared that way did not fire in the one session where it was probed, so treat it as unverified. The other hooks are registered in `settings.json`, and that kind has been seen blocking real tool calls. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
 
 If you prefer agents to push straight to main, remove the `block-main-push.sh` entry from `.claude/settings.json` in your repo.
 

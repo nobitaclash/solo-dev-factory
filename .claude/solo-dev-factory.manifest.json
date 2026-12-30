@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "SOLO-DEV-FACTORY.md",
+      "sha256": "6af8c496f5a9b0e8ae0fd9b9a70f8f501bd635d52fae991d464650b6017dfcb7"
+    },
+    {
+      "path": "agents/acceptance-test-writer.md",
+      "sha256": "0412b875f5ed14f909ac2e77f4b679e294e72bdac39d0a694606b12b5c36c2e0"
+    },
+    {
+      "path": "agents/feature-builder.md",
+      "sha256": "84b7ce1077e7f05f84a38e48ac68ea6284adfdaac038e8ae431efb1beb870c91"
+    },
+    {
+      "path": "hooks/block-main-push.sh",
+      "sha256": "7dbe254b4d900ffb69b197301fdf40ff6d814be1cf75f33dad6bdcb72c0478c2"
+    },
+    {
+      "path": "hooks/protect-acceptance-tests.sh",
+      "sha256": "33c8f39faa9f695666657f4e8dc0b9e4f0e55833021e87ab7f540f5c5a6b0751"
+    },
+    {
+      "path": "hooks/resume-status.sh",
+      "sha256": "4cb32eda521aa3a14e762e2f278d7c9289a134b42cdaca2acb5e7d7405a50efe"
+    },
+    {
+      "path": "skills/build/SKILL.md",
+      "sha256": "54cd84ed5be396a42ba187e93a2fd8cb5d3f9b2851d600040576693a3c91f2ce"
+    },
+    {
+      "path": "skills/correct/SKILL.md",
+      "sha256": "2a27c33861a3e129d09faa4d8da76590720c94214330b236122d1409f44720b7"
+    },
+    {
+      "path": "skills/next-step/SKILL.md",
+      "sha256": "ea59c0cc8281a3aa3b3f6c80264befcf11a961510b705d1478475833112f6e59"
+    },
+    {
+      "path": "skills/next-step/pipeline.md",
+      "sha256": "0a9b255c036d3eba4ac0f8162ebe804537b5fe1eb3dee509b6f825df7e869c7c"
+    },
+    {
+      "path": "skills/spec/SKILL.md",
+      "sha256": "926df84c615f21dd36fffc41e40196dd3540b6ada2ae25deac8b69aee03dab15"
+    },
+    {
+      "path": "skills/spec/template.md",
+      "sha256": "ccf7c753ac12ac4bec9c14dab044de78f7c30598cf4c7be3cb4ae06d6b4149cf"
+    },
+    {
+      "path": "skills/verify-setup/SKILL.md",
+      "sha256": "d68c895a39e9cd4910c4e470e93a58f72903b9cfdbb09d897056e2b5605b0618"
+    }
+  ],
+  "settings": {
+    "file_created": false,
+    "deny": [],
+    "hooks": {
+      "PreToolUse": [
+        {
+          "matcher": "Edit|Write|NotebookEdit",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-acceptance-tests.sh",
+              "timeout": 10
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

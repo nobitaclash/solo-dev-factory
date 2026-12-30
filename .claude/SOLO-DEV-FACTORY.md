@@ -24,7 +24,7 @@ Rules listed here are not repeated in the skills. `/correct` keeps a similar tab
 | Rule | Enforced by | Reach |
 |---|---|---|
 | No push to main/master, no force push | `hooks/block-main-push.sh` | Every agent `git push` |
-| The builder cannot change acceptance tests | `hooks/protect-acceptance-tests.sh` (on `feature-builder`) | File-editing tools. Shell edits are caught by the `git diff` against the lock commit in `/build` |
+| Nobody edits acceptance tests while they are locked | `hooks/protect-acceptance-tests.sh`, active while `product/TEST-LOCK` exists | File-editing tools, every agent. Shell edits are caught by the `git diff` and `git status` checks against the lock commit in `/build` |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | `settings.json` deny rules | Every agent |
 | No reading or editing `.env` files | `settings.json` deny rules | Every agent |
 | A new session knows the saved state | `hooks/resume-status.sh` | Loads `product/STATE.md` at session start |
