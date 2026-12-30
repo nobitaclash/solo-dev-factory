@@ -7,7 +7,7 @@ description: How to run and prove solo-dev-factory itself - the installer CLI an
 
 This repo ships no server and no UI. Its users touch two surfaces:
 
-1. **The installer CLI**: `./install.sh <repo> [--pack web|none]`, run by a person in a terminal.
+1. **The installer CLI**: `./install.sh <repo> [--pack web|none]` and `./install.sh --uninstall [--dry-run] <repo>`, run by a person in a terminal.
 2. **The hooks**: shell scripts Claude Code runs with a JSON payload on stdin. Exit code 0 allows the tool call, exit code 2 blocks it and the message on stderr is shown to the agent.
 
 The skills and agents are markdown read by Claude Code. They cannot be driven from a script; the only automated check on them is the frontmatter test in `tests/run.sh`.
