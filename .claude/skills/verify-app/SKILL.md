@@ -31,6 +31,7 @@ Use the helper. It creates a fresh Git repo in a temp folder, drives one feature
 ```bash
 .claude/skills/verify-app/scripts/drive.sh install          # run the installer into an empty repo, twice
 .claude/skills/verify-app/scripts/drive.sh install-merge    # run it into a repo that already has .claude/settings.json
+.claude/skills/verify-app/scripts/drive.sh uninstall        # install next to the user's own files, edit one file, dry run, uninstall
 .claude/skills/verify-app/scripts/drive.sh push-guard       # feed git push commands to the installed hook
 .claude/skills/verify-app/scripts/drive.sh test-lock        # feed file paths to the installed acceptance-test lock
 ```

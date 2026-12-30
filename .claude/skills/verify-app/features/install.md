@@ -25,9 +25,13 @@ Clone this repo, then run `./install.sh /path/to/their/repo` in a terminal. To r
 
 End state that proves it: the files listed in `tree.txt` include `.claude/skills/spec/SKILL.md`, `.claude/agents/feature-builder.md` and executable `.claude/hooks/*.sh`; `settings.json` holds the deny rules once each and one `block-main-push.sh` hook; for `install-merge`, the user's own `allow` and `deny` entries are still there.
 
-`drive.sh` has no uninstall drive yet. Drive it by hand against a temp repo (`mktemp -d`, `git init`, `./install.sh <temp>`, then `./install.sh --uninstall --dry-run <temp>` and `./install.sh --uninstall <temp>`), or run `tests/acceptance/installer-uninstall.sh`, which covers AC-1 to AC-10 of `product/specs/installer-uninstall.md`.
+```bash
+.claude/skills/verify-app/scripts/drive.sh uninstall
+```
 
-End state that proves an uninstall: exit 0, one `removed` line per installed file, no `skills/`, `agents/` or `hooks/` folder left in an otherwise empty target, no manifest, and `settings.json` equal to what it was before the install.
+This drive installs into a repo that already has the user's own skill, hook and settings (one deny rule shared with the installer), edits one installed file, runs a dry run, then uninstalls. `tests/acceptance/installer-uninstall.sh` covers AC-1 to AC-10 of `product/specs/installer-uninstall.md` in full.
+
+End state that proves an uninstall: exit 0, one `removed` line per installed file, the edited file kept and named as modified, the user's own files byte-identical (`before-install-without-settings.txt` equals `after-uninstall.txt`), no manifest, and `settings.json` equal as JSON to what it was before the install.
 
 ## Gotchas
 
@@ -35,5 +39,7 @@ End state that proves an uninstall: exit 0, one `removed` line per installed fil
 - Uninstall trusts only the manifest. A repo installed before the manifest existed has none; re-running the installer creates one, but settings entries added by the older install are then treated as the user's and stay.
 - Manifest paths are relative to `.claude/`. An absolute path, a `..`, or a path through a symlinked folder that leaves `.claude/` makes `--uninstall` refuse and change nothing.
 - `settings.json` is deleted only when the installer created it and nothing but its entries was in it; otherwise it is rewritten without the installer's entries.
+- The installer rewrites `settings.json` with two-space indentation. After an uninstall the content is the same JSON, but the bytes can differ from the user's original formatting.
+- A hook entry the user edited after installing (for example its timeout) no longer matches the manifest and stays, without a line in the output.
 - `--pack` cannot be combined with `--uninstall`.
 - `--pack` with no value is treated as an unknown pack.
