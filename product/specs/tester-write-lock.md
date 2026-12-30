@@ -1,7 +1,7 @@
 # Tester write lock
 
 - **Slug:** tester-write-lock
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-30)
 - **Risk:** medium (while the lock is on, every agent in the repo is stopped from editing source; a lock left behind by a crashed run would block normal work until it is lifted)
 - **Direction:** not needed (hooks and installer only)
 
