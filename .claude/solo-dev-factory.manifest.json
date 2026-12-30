@@ -23,7 +23,7 @@
     },
     {
       "path": "hooks/resume-status.sh",
-      "sha256": "4cb32eda521aa3a14e762e2f278d7c9289a134b42cdaca2acb5e7d7405a50efe"
+      "sha256": "043ef10487abc88b878d6388f25ab09676e795278f8d2bbcfb8adb8e508e482f"
     },
     {
       "path": "skills/build/SKILL.md",
