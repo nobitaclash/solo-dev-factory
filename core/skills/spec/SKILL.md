@@ -22,8 +22,9 @@ Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
    - "Out of scope" has at least one line.
    - The risk label follows the rule: anything touching money, sign-in, permissions, data deletion or a data-structure change is **high**; if unsure, it is **high**.
 5. **Update `product/STATE.md`** (create it if missing): stage `spec`, status `awaiting approval`.
+   Commit the draft spec and STATE.md on branch `feature/<slug>` and push, so the draft survives if the session ends before the user answers.
 6. **Ask for approval.** Summarize the spec in five to eight lines, list the acceptance scenarios, and ask: approve, change, or drop.
-   - Approve: set `Status` in the spec to `Approved` with the date, set STATE.md to `approved`, commit on branch `feature/<slug>`, and give the next command (the pack's direction command, or `/build <slug>` when direction is not needed).
+   - Approve: set `Status` in the spec to `Approved` with the date, set STATE.md to `approved`, commit, push, and give the next command (the pack's direction command, or `/build <slug>` when direction is not needed).
    - Change: edit and ask again.
    - Drop: write `Dropped` and the reason. Keep the file.
 
