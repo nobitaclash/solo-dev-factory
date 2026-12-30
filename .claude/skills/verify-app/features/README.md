@@ -5,6 +5,7 @@ What a user of solo-dev-factory can do, and how to prove each one works.
 | Feature | File | Drive | Driven so far |
 |---|---|---|---|
 | Install into a repo | [install.md](install.md) | `drive.sh install`, `drive.sh install-merge` | yes |
+| Uninstall from a repo | [install.md](install.md) | `drive.sh uninstall` | yes |
 | Block pushes to main | [push-guard.md](push-guard.md) | `drive.sh push-guard` | yes |
 | Lock acceptance tests | [test-lock.md](test-lock.md) | `drive.sh test-lock` | yes |
 | Resume state at session start | [resume-status.md](resume-status.md) | by hand, see the file | covered by `tests/run.sh` only |

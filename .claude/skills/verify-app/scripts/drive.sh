@@ -12,9 +12,15 @@ trap 'rm -r "$target"' EXIT
 failed=0
 
 case "$feature" in
-  install|install-merge|push-guard|test-lock) ;;
-  *) echo "Usage: drive.sh install | install-merge | push-guard | test-lock" >&2; exit 64 ;;
+  install|install-merge|uninstall|push-guard|test-lock) ;;
+  *) echo "Usage: drive.sh install | install-merge | uninstall | push-guard | test-lock" >&2; exit 64 ;;
 esac
+
+snapshot() { # snapshot <folder>: path and checksum of every file outside .git
+  (cd "$1" && find . -path ./.git -prune -o -type f -print | sort | while IFS= read -r f; do
+    printf '%s  %s\n' "$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$f")" "$f"
+  done)
+}
 
 mkdir -p "$evidence"
 log="$evidence/transcript.txt"
@@ -48,10 +54,47 @@ if [ "$feature" = "install-merge" ]; then
   echo "# settings.json before install" >> "$log"; cat "$target/.claude/settings.json" >> "$log"
 fi
 
+if [ "$feature" = "uninstall" ]; then
+  # A repo that already has the user's own skill, hook and settings, one deny rule shared with the installer.
+  mkdir -p "$target/.claude/skills/my-skill" "$target/.claude/hooks"
+  printf -- '---\nname: my-skill\ndescription: mine\n---\nMine.\n' > "$target/.claude/skills/my-skill/SKILL.md"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$target/.claude/hooks/my-hook.sh"
+  printf '{"permissions":{"allow":["Bash(npm test)"],"deny":["Bash(curl *)","Bash(sudo *)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"./mine.sh"}]}]}}\n' > "$target/.claude/settings.json"
+  snapshot "$target" > "$evidence/before-install.txt"
+  cp "$target/.claude/settings.json" "$evidence/settings-before-install.json"
+fi
+
 run "$root/install.sh" "$target"
 expect "installer exits 0" "$?"
 
 case "$feature" in
+  uninstall)
+    expect "install wrote a manifest" "$([ -f "$target/.claude/solo-dev-factory.manifest.json" ] && echo 0 || echo 1)"
+    printf '\nMy own note.\n' >> "$target/.claude/skills/spec/template.md"
+    echo "# the user edits .claude/skills/spec/template.md after installing" >> "$log"
+    snapshot "$target" > "$evidence/before-dry-run.txt"
+    run "$root/install.sh" --uninstall --dry-run "$target"
+    expect "dry run exits 0" "$?"
+    snapshot "$target" > "$evidence/after-dry-run.txt"
+    expect "dry run changed no file" "$(cmp -s "$evidence/before-dry-run.txt" "$evidence/after-dry-run.txt" && echo 0 || echo 1)"
+    run "$root/install.sh" --uninstall "$target"
+    expect "uninstall exits 0" "$?"
+    expect "manifest is gone" "$([ ! -e "$target/.claude/solo-dev-factory.manifest.json" ] && echo 0 || echo 1)"
+    expect "an installed skill is gone" "$([ ! -e "$target/.claude/skills/build/SKILL.md" ] && echo 0 || echo 1)"
+    expect "installed agents folder is gone" "$([ ! -e "$target/.claude/agents" ] && echo 0 || echo 1)"
+    expect "the edited file is kept" "$(grep -q 'My own note.' "$target/.claude/skills/spec/template.md" 2>/dev/null && echo 0 || echo 1)"
+    expect "the edited file is named as modified" "$(grep -q 'template.md (modified since install)' "$log" && echo 0 || echo 1)"
+    python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])) == json.load(open(sys.argv[2])) else 1)' \
+      "$evidence/settings-before-install.json" "$target/.claude/settings.json"
+    expect "settings.json equals its pre-install content" "$?"
+    # settings.json is compared as JSON above: the installer rewrites it with its own indentation.
+    snapshot "$target" | grep -v -e 'skills/spec/template.md$' -e '\.claude/settings\.json$' > "$evidence/after-uninstall.txt"
+    grep -v '\.claude/settings\.json$' "$evidence/before-install.txt" > "$evidence/before-install-without-settings.txt"
+    expect "no other file differs from before the install, except the edited one" "$(cmp -s "$evidence/before-install-without-settings.txt" "$evidence/after-uninstall.txt" && echo 0 || echo 1)"
+    run "$root/install.sh" --uninstall "$target"
+    expect "a second uninstall fails: no manifest" "$([ "$?" != 0 ] && echo 0 || echo 1)"
+    cp "$target/.claude/settings.json" "$evidence/settings.json"
+    ;;
   install|install-merge)
     run "$root/install.sh" "$target"
     expect "second run exits 0" "$?"

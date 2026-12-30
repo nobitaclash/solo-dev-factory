@@ -34,7 +34,25 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 
 Script chép skill, agent, hook vào `.claude/` của repo và gộp luật cấm cùng hook vào `.claude/settings.json` sẵn có, không xóa gì của bạn. Chạy lại để cập nhật.
 
+Tùy chọn: `--pack web` (mặc định) hoặc `--pack none` để chỉ cài phần lõi.
+
 Sau đó commit `.claude/`, mở Claude Code ở thư mục gốc repo và gõ `/verify-setup`.
+
+### Gỡ cài đặt
+
+```bash
+./solo-dev-factory/install.sh --uninstall --dry-run /duong/dan/toi/repo   # in ra những gì sẽ bị gỡ và được giữ, không đổi gì
+./solo-dev-factory/install.sh --uninstall /duong/dan/toi/repo
+```
+
+Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo của bạn: các tệp đã chép kèm checksum, cùng các luật cấm và hook nó đã thêm vào `settings.json` (chỉ những mục bạn chưa có sẵn). `--uninstall` gỡ đúng những gì manifest liệt kê, rồi các thư mục bị bỏ trống, rồi chính manifest, và in ra từng thứ đã gỡ.
+
+- Tệp bạn đã sửa sau khi cài được giữ lại và được nêu tên trong kết quả là đã sửa (modified).
+- Skill, agent, hook và các mục settings của riêng bạn không bị đụng tới, kể cả luật cấm bạn có sẵn trùng với luật của bộ cài.
+- Những gì pipeline sinh ra trong lúc dùng vẫn ở lại: `product/`, `reports/`, skill `verify-app`, các dòng trong `CLAUDE.md`.
+- Không có manifest thì `--uninstall` dừng lại và không đổi gì.
+
+**Repo đã cài trước khi có tính năng gỡ** thì chưa có manifest. Chạy lại script cài một lần để tạo manifest, rồi mới gỡ. Manifest đó chỉ ghi được các mục settings thêm vào ở chính lần chạy ấy, nên luật cấm và hook do bản cài cũ đưa vào `settings.json` được coi là của bạn và ở lại; hãy xóa tay các mục đó.
 
 ## Dùng với dự án cũ
 

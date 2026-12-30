@@ -109,6 +109,81 @@ bare="$work/bare"; mkdir -p "$bare"
 check "core-only has no web skill" 0 "$([ ! -e "$bare/.claude/skills/mockup" ] && echo 0 || echo 1)"
 "$root/install.sh" "$bare" --pack nope >/dev/null 2>&1; check "rejects unknown pack" 1 "$?"
 
+echo "install.sh manifest and --uninstall"
+manifest=".claude/solo-dev-factory.manifest.json"
+listing() { (cd "$1" && { find . -type f -exec cksum {} +; find . -type l; } | LC_ALL=C sort); }
+
+own="$work/own"; mkdir -p "$own/.claude"
+printf '{"permissions":{"deny":["Bash(curl *)","Bash(sudo *)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"./mine.sh"}]}]}}' > "$own/.claude/settings.json"
+"$root/install.sh" "$own" >/dev/null
+"$root/install.sh" "$own" --pack none >/dev/null
+python3 - "$own" "$root" <<'PY'
+import hashlib, json, os, sys
+own, root = sys.argv[1], sys.argv[2]
+m = json.load(open(os.path.join(own, ".claude", "solo-dev-factory.manifest.json")))
+ours = json.load(open(os.path.join(root, "core", "settings.json")))
+rec = m["settings"]
+assert "Bash(sudo *)" not in rec["deny"] and "Bash(curl *)" not in rec["deny"], "a rule the user already had is recorded as ours"
+assert sorted(rec["deny"]) == sorted(r for r in ours["permissions"]["deny"] if r != "Bash(sudo *)"), "added deny rules not recorded exactly once"
+assert rec["hooks"] == ours["hooks"], "added hooks not recorded exactly once"
+assert rec["file_created"] is False, "an existing settings.json is recorded as created by the installer"
+paths = [f["path"] for f in m["files"]]
+assert len(paths) == len(set(paths)), "duplicate file entries after a second install"
+assert "skills/mockup/SKILL.md" in paths and "skills/spec/SKILL.md" in paths, "a second install lost entries of the first"
+assert "settings.json" not in paths and "solo-dev-factory.manifest.json" not in paths, "settings or manifest listed as an installed file"
+for f in m["files"]:
+    with open(os.path.join(own, ".claude", f["path"]), "rb") as fh:
+        assert hashlib.sha256(fh.read()).hexdigest() == f["sha256"], "wrong checksum for " + f["path"]
+PY
+check "manifest records copied files and only the settings entries it added" 0 "$?"
+
+printf 'mine\n' > "$own/.claude/skills/spec/notes.md"
+"$root/install.sh" --uninstall "$own" >/dev/null; check "uninstalls" 0 "$?"
+check "a folder that still holds a user file is kept" 0 "$([ "$(ls "$own/.claude/skills/spec")" = "notes.md" ] && echo 0 || echo 1)"
+check "emptied folders are removed" 0 "$([ ! -e "$own/.claude/agents" ] && [ ! -e "$own/.claude/skills/build" ] && echo 0 || echo 1)"
+python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert s == {"permissions":{"deny":["Bash(curl *)","Bash(sudo *)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"./mine.sh"}]}]}}, s' "$own/.claude/settings.json"
+check "settings.json is back to the user's entries" 0 "$?"
+
+# Safety: a manifest entry that points outside .claude/ is refused and nothing is deleted anywhere.
+escape_case() { # escape_case <description> <path to put in the manifest> <file that must survive>
+  local repo="$work/escape/repo"
+  mkdir -p "$work/escape" && rm -r "$work/escape" && mkdir -p "$repo"
+  printf 'keep\n' > "$work/escape/outside.txt"
+  printf 'keep\n' > "$repo/top-level.txt"
+  mkdir -p "$work/escape/elsewhere" && printf 'keep\n' > "$work/escape/elsewhere/victim.txt"
+  "$root/install.sh" "$repo" >/dev/null
+  ln -s "$work/escape/elsewhere" "$repo/.claude/linked"
+  python3 - "$repo/$manifest" "$2" "$3" <<'PY'
+import hashlib, json, sys
+path, entry, victim = sys.argv[1:4]
+m = json.load(open(path))
+with open(victim, "rb") as fh:
+    m["files"].append({"path": entry, "sha256": hashlib.sha256(fh.read()).hexdigest()})
+json.dump(m, open(path, "w"))
+PY
+  local before; before="$(listing "$work/escape")"
+  "$root/install.sh" --uninstall "$repo" >/dev/null 2>&1
+  check "$1: refused" 1 "$?"
+  check "$1: nothing deleted or changed" 0 "$([ "$(listing "$work/escape")" = "$before" ] && echo 0 || echo 1)"
+}
+escape_case "manifest path with .." "../top-level.txt" "$work/escape/repo/top-level.txt"
+escape_case "manifest path with .. in the middle" "skills/../../../outside.txt" "$work/escape/outside.txt"
+escape_case "absolute manifest path" "$work/escape/outside.txt" "$work/escape/outside.txt"
+escape_case "manifest path through a symlinked folder" "linked/victim.txt" "$work/escape/elsewhere/victim.txt"
+
+broken="$work/broken"; mkdir -p "$broken"
+"$root/install.sh" "$broken" >/dev/null
+printf 'not json' > "$broken/$manifest"
+before="$(listing "$broken")"
+"$root/install.sh" --uninstall "$broken" >/dev/null 2>&1; check "unreadable manifest: refused" 1 "$?"
+check "unreadable manifest: nothing changed" 0 "$([ "$(listing "$broken")" = "$before" ] && echo 0 || echo 1)"
+"$root/install.sh" --uninstall "$broken" --pack none >/dev/null 2>&1; check "rejects --pack with --uninstall" 1 "$?"
+"$root/install.sh" "$broken" >/dev/null 2>&1; check "a new install replaces an unreadable manifest" 0 "$?"
+"$root/install.sh" --uninstall "$broken" >/dev/null; check "and then uninstalls" 0 "$?"
+fresh="$work/fresh"; mkdir -p "$fresh"
+"$root/install.sh" "$fresh" >/dev/null && "$root/install.sh" --uninstall "$fresh" >/dev/null
+check "a repo that had no .claude/ is left without one" 0 "$([ -d "$fresh" ] && [ ! -e "$fresh/.claude" ] && echo 0 || echo 1)"
+
 echo "self-install"
 # This repo uses its own core. The copy under .claude/ must match core/, or agents here run stale skills.
 stale=0

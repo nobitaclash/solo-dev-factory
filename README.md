@@ -47,6 +47,22 @@ Then commit `.claude/`, open Claude Code at the root of your repo, and run:
 /verify-setup
 ```
 
+### Uninstall
+
+```bash
+./solo-dev-factory/install.sh --uninstall --dry-run /path/to/your/repo   # prints what would be removed and kept, changes nothing
+./solo-dev-factory/install.sh --uninstall /path/to/your/repo
+```
+
+Every install writes `.claude/solo-dev-factory.manifest.json` in your repo: the files it copied, each with a checksum, and the deny rules and hooks it added to `settings.json` (only the ones you did not already have). `--uninstall` removes exactly what that manifest lists, then the folders left empty, then the manifest, and prints each thing it removed.
+
+- A file you changed after installing is kept, and named in the output as modified.
+- Your own skills, agents, hooks and settings entries are not touched, including a deny rule you already had that happens to match one of ours.
+- What the pipeline generated while you used it stays: `product/`, `reports/`, the `verify-app` skill, rows in `CLAUDE.md`.
+- Without a manifest, `--uninstall` stops and changes nothing.
+
+**Repos installed before uninstall existed** have no manifest. Run the installer there once more to create one, then uninstall. That manifest can only record the settings entries added on that run, so the deny rules and hooks the older install put in `settings.json` are treated as yours and stay; remove those by hand.
+
 ## Using it on an existing project
 
 1. Install, then run `/verify-setup` once. On an old project this is the most useful first step: it also shows you immediately if the app no longer builds or starts.
@@ -83,8 +99,9 @@ packs/web/    the stages that depend on the kind of product
   skills/     mockup, quality-loop
   agents/     desktop-reviewer, mobile-reviewer, functional-qa, quality-fixer
   hooks/      reports-only-write
-install.sh    copies core + one pack into a repo's .claude/
+install.sh    copies core + one pack into a repo's .claude/; --uninstall removes them again
 tests/run.sh  tests for the hooks and the installer
+tests/acceptance/  locked acceptance tests, one script per spec
 ```
 
 ### Adding a pack

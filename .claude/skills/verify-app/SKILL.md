@@ -7,7 +7,7 @@ description: How to run and prove solo-dev-factory itself - the installer CLI an
 
 This repo ships no server and no UI. Its users touch two surfaces:
 
-1. **The installer CLI**: `./install.sh <repo> [--pack web|none]`, run by a person in a terminal.
+1. **The installer CLI**: `./install.sh <repo> [--pack web|none]` and `./install.sh --uninstall [--dry-run] <repo>`, run by a person in a terminal.
 2. **The hooks**: shell scripts Claude Code runs with a JSON payload on stdin. Exit code 0 allows the tool call, exit code 2 blocks it and the message on stderr is shown to the agent.
 
 The skills and agents are markdown read by Claude Code. They cannot be driven from a script; the only automated check on them is the frontmatter test in `tests/run.sh`.
@@ -31,6 +31,7 @@ Use the helper. It creates a fresh Git repo in a temp folder, drives one feature
 ```bash
 .claude/skills/verify-app/scripts/drive.sh install          # run the installer into an empty repo, twice
 .claude/skills/verify-app/scripts/drive.sh install-merge    # run it into a repo that already has .claude/settings.json
+.claude/skills/verify-app/scripts/drive.sh uninstall        # install next to the user's own files, edit one file, dry run, uninstall
 .claude/skills/verify-app/scripts/drive.sh push-guard       # feed git push commands to the installed hook
 .claude/skills/verify-app/scripts/drive.sh test-lock        # feed file paths to the installed acceptance-test lock
 ```
