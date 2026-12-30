@@ -34,22 +34,28 @@ When it returns, check for yourself:
 - Run the tests: they must **fail because the feature does not exist**, not because of syntax or configuration.
 - The tests check behavior the user sees, not implementation detail.
 
-Commit them alone as `test(<slug>): acceptance tests`. Record the commit in STATE.md, "Next action" column, as `test lock: <hash>`.
-From here `acceptance_dir` is locked.
+Commit them alone as `test(<slug>): acceptance tests`. Then turn the lock on:
+- write `product/TEST-LOCK` with two lines, the slug and that commit's hash;
+- record the hash in STATE.md, "Next action" column, as `test lock: <hash>`;
+- commit both.
+
+While `product/TEST-LOCK` exists, a project hook blocks every file edit inside `acceptance_dir`, yours included.
 
 ## C. Implement
 
 Call the `feature-builder` sub-agent (one code-writing agent at a time). Give it: the spec, the chosen direction, `acceptance_dir`, and the list of failing tests.
 
-A hook stops this agent from writing into the locked folder. When it reports that a test is wrong, compare with the spec:
-- The test contradicts the spec: you fix the test, commit it separately, and record the reason and the new lock hash in STATE.md.
+When it reports that a test is wrong, compare with the spec:
+- The test contradicts the spec: with no builder running, delete `product/TEST-LOCK`, fix the test, commit it separately, then write the marker again
+  with the new hash and record the reason and the new hash in STATE.md.
 - The spec is ambiguous or a scenario needs to change: stop and ask the user. The contract is not yours to change.
 
 ## D. Verify independently
 
 Do this yourself after the builder reports done:
 
-1. `git diff <lock hash> -- <acceptance_dir>` is empty, apart from test fixes you recorded in step C. Any unrecorded change is a failure: back to step C.
+1. `git diff <lock hash> -- <acceptance_dir>` is empty and `git status --porcelain -- <acceptance_dir>` is empty (a new untracked file is a change too),
+   apart from test fixes you recorded in step C. This is what catches edits made through shell commands. Any unrecorded change is a failure: back to step C.
 2. Build, lint, type check, the full test suite. Compared with the starting results: no new failures.
 3. Drive the real app through every `AC-n` on the surface the user uses, and read the console and network output. For a web UI, do it at 1440x900 and 390x844.
 4. Read the diff: nothing outside the spec, no keys or secrets, no unneeded dependency.
@@ -59,6 +65,7 @@ On failure go back to step C. The same failure three times: stop, set `blocked` 
 
 ## E. Open the PR
 
+- Delete `product/TEST-LOCK` and commit, so the lock does not travel into main or block the next feature's tests.
 - Push `feature/<slug>` and open a PR into main. The user merges.
 - PR description: link to the spec; a table of each `AC-n` with its test name and result; build, lint and test results; evidence (screenshots or output); risk level; rollback; what could not be checked.
 - Update STATE.md: stage `build`, status `awaiting merge`, PR number.

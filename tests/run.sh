@@ -51,16 +51,23 @@ lock_case() { # lock_case <expected> <file path>
   payload file_path "$2" "$project" | CLAUDE_PROJECT_DIR="$project" "$root/core/hooks/protect-acceptance-tests.sh" 2>/dev/null
   check "test lock: $2" "$1" "$?"
 }
+lock_case 0 "tests/acceptance/login.spec.ts"   # no product/TEST-LOCK yet: the test writer may write
+printf 'otp-login\nabc1234\n' > "$project/product/TEST-LOCK"
 lock_case 2 "tests/acceptance/login.spec.ts"
 lock_case 2 "$project/tests/acceptance/a/b.ts"
-lock_case 2 "/some/worktree/tests/acceptance/x.ts"
 lock_case 0 "src/login.ts"
 lock_case 0 "tests/unit/x.test.ts"
 lock_case 0 "tests/acceptance-notes.md"
+mkdir -p "$work/worktree/product" "$work/unlocked-repo/tests/acceptance"
+printf 'otp-login\nabc1234\n' > "$work/worktree/product/TEST-LOCK"
+lock_case 2 "$work/worktree/tests/acceptance/x.ts"        # another checkout with its own lock, outside CLAUDE_PROJECT_DIR
+lock_case 0 "$work/unlocked-repo/tests/acceptance/x.ts"   # a repo with no lock
 printf '# Product state\n\nacceptance_dir: e2e/ac\n' > "$project/product/STATE.md"
 lock_case 2 "e2e/ac/x.spec.ts"
 lock_case 0 "tests/acceptance/x.ts"
 lock_case 0 "e2e/other/x.ts"
+rm "$project/product/TEST-LOCK"
+lock_case 0 "e2e/ac/x.spec.ts"                 # lock lifted
 
 echo "reports-only-write.sh"
 report_case() { # report_case <expected> <file path>
@@ -97,6 +104,7 @@ assert s["permissions"]["allow"] == ["Bash(npm test)"], "existing allow rules lo
 assert "./mine.sh" in pre, "existing hook lost"
 assert sum("block-main-push.sh" in c for c in pre) == 1, "hook duplicated or missing"
 assert len(s["hooks"]["SessionStart"]) == 1, "session hook duplicated or missing"
+assert sum("protect-acceptance-tests.sh" in c for c in pre) == 1, "project-level test lock hook duplicated or missing"
 for path in ["skills/spec/SKILL.md", "skills/build/SKILL.md", "skills/mockup/SKILL.md",
              "skills/quality-loop/rounds.md", "agents/feature-builder.md", "agents/functional-qa.md",
              "hooks/reports-only-write.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:

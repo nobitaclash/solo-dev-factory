@@ -126,13 +126,21 @@ PY
     hook block-main-push.sh command "echo 'git push origin main' > notes.txt" 0
     ;;
   test-lock)
+    hook protect-acceptance-tests.sh file_path "tests/acceptance/login.spec.ts" 0
+    mkdir -p "$target/product"
+    printf 'otp-login\nabc1234\n' > "$target/product/TEST-LOCK"
+    echo "# product/TEST-LOCK now exists: the lock is on" >> "$log"
     hook protect-acceptance-tests.sh file_path "tests/acceptance/login.spec.ts" 2
     hook protect-acceptance-tests.sh file_path "src/login.ts" 0
-    mkdir -p "$target/product"
     printf '# Product state\n\nacceptance_dir: e2e/ac\n' > "$target/product/STATE.md"
     echo "# product/STATE.md now sets acceptance_dir: e2e/ac" >> "$log"
     hook protect-acceptance-tests.sh file_path "e2e/ac/login.spec.ts" 2
     hook protect-acceptance-tests.sh file_path "tests/acceptance/login.spec.ts" 0
+    rm "$target/product/TEST-LOCK"
+    echo "# product/TEST-LOCK removed: the lock is off" >> "$log"
+    hook protect-acceptance-tests.sh file_path "e2e/ac/login.spec.ts" 0
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if any("protect-acceptance-tests.sh" in h.get("command","") and "Write" in g.get("matcher","") for g in s["hooks"]["PreToolUse"] for h in g["hooks"]) else 1)' "$target/.claude/settings.json"
+    expect "the lock hook is registered for Edit/Write in the installed settings.json" "$?"
     ;;
 esac
 
