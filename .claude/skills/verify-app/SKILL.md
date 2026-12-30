@@ -34,9 +34,10 @@ Use the helper. It creates a fresh Git repo in a temp folder, drives one feature
 .claude/skills/verify-app/scripts/drive.sh uninstall        # install next to the user's own files, edit one file, dry run, uninstall
 .claude/skills/verify-app/scripts/drive.sh push-guard       # feed git push commands to the installed hook
 .claude/skills/verify-app/scripts/drive.sh test-lock        # feed file paths to the installed acceptance-test lock
+.claude/skills/verify-app/scripts/drive.sh tester-lock      # feed file paths to the installed tester write lock (web pack)
 ```
 
-Each drive uses the **installed copy** inside the temp repo (`<temp>/.claude/hooks/...`), not the source under `core/`, because that is what a user runs.
+Each drive uses the **installed copy** inside the temp repo (`<temp>/.claude/hooks/...`), not the source under `core/` or `packs/`, because that is what a user runs.
 
 To drive a hook by hand:
 
@@ -44,6 +45,8 @@ To drive a hook by hand:
 printf '{"tool_input":{"command":"git push origin main"},"cwd":"%s"}' "$PWD" | .claude/hooks/block-main-push.sh; echo "exit=$?"
 printf '{"tool_input":{"file_path":"tests/acceptance/a.spec.ts"},"cwd":"%s"}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/protect-acceptance-tests.sh; echo "exit=$?"
 ```
+
+This repo installs the core only, so pack hooks are not under `.claude/hooks/`; drive those from `packs/web/hooks/` or through `drive.sh`.
 
 ## Evidence
 

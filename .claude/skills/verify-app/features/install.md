@@ -4,7 +4,7 @@
 
 - Copy core skills, agents and hooks into `<repo>/.claude/`.
 - Copy one pack (`--pack web`, the default) or none (`--pack none`).
-- Merge deny rules and hooks into an existing `.claude/settings.json` without losing the user's entries.
+- Merge deny rules and hooks into an existing `.claude/settings.json` without losing the user's entries: those of `core/settings.json`, and those of the pack's own `packs/<pack>/settings.json` when the pack ships one and is installed.
 - Re-running updates files and adds no duplicate settings.
 - Reject a missing target or an unknown pack with a usage message and a non-zero exit.
 - Write `.claude/solo-dev-factory.manifest.json` on every install: each copied file with a checksum, and the deny rules and hooks this install added to `settings.json`.
@@ -23,7 +23,7 @@ Clone this repo, then run `./install.sh /path/to/their/repo` in a terminal. To r
 .claude/skills/verify-app/scripts/drive.sh install-merge
 ```
 
-End state that proves it: the files listed in `tree.txt` include `.claude/skills/spec/SKILL.md`, `.claude/agents/feature-builder.md` and executable `.claude/hooks/*.sh`; `settings.json` holds the deny rules once each and one `block-main-push.sh` hook; for `install-merge`, the user's own `allow` and `deny` entries are still there.
+End state that proves it: the files listed in `tree.txt` include `.claude/skills/spec/SKILL.md`, `.claude/agents/feature-builder.md` and executable `.claude/hooks/*.sh`; `settings.json` holds the deny rules once each, one `block-main-push.sh` hook and one `tester-write-lock.sh` hook (the web pack's); for `install-merge`, the user's own `allow` and `deny` entries are still there.
 
 ```bash
 .claude/skills/verify-app/scripts/drive.sh uninstall
@@ -42,4 +42,5 @@ End state that proves an uninstall: exit 0, one `removed` line per installed fil
 - The installer rewrites `settings.json` with two-space indentation. After an uninstall the content is the same JSON, but the bytes can differ from the user's original formatting.
 - A hook entry the user edited after installing (for example its timeout) no longer matches the manifest and stays, without a line in the output.
 - `--pack` cannot be combined with `--uninstall`.
+- Installing with `--pack none` over an earlier web install removes nothing: the pack's files and its hook entry stay until `--uninstall`.
 - `--pack` with no value is treated as an unknown pack.

@@ -9,7 +9,10 @@ Adds the two stages that depend on the kind of product, for web apps.
 
 Sub-agents: `desktop-reviewer`, `mobile-reviewer`, `functional-qa`, `quality-fixer`.
 
-Enforced by a hook: the three testers can only write inside `reports/quality-review/` (`hooks/reports-only-write.sh`).
-This covers the file-writing tools; shell commands are not covered yet. The hook is declared in the tester agents' own files, and a hook declared that way did not fire in the one session where it was probed, so treat it as unverified.
+Enforced by a hook: while testers run, nobody can edit files outside `reports/quality-review/` (`hooks/tester-write-lock.sh`).
+`/quality-loop` creates the marker `reports/quality-review/TESTING-LOCK` before calling the testers and deletes it when they have returned;
+the hook is active while that marker exists. It is registered in `settings.json` by the installer (this pack's `settings.json`), not in the agents' files.
+The lock is a time window, not a check on who is writing: it stops every agent in the repo. It covers the file-editing tools; shell commands are not covered.
+A marker left behind by an interrupted run keeps blocking edits: the session-start output names it, and deleting it lifts the lock.
 
 Reports live in `reports/quality-review/`. An interrupted run resumes from `STATUS.md` and `ISSUE-TRACKER.md` there.

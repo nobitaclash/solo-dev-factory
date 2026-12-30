@@ -34,9 +34,13 @@ Without design docs, rely on common UX conventions and the product's own consist
 
 Focus per round: see [rounds.md](rounds.md).
 
-**A. Test.** Call three sub-agents with fresh context: `desktop-reviewer`, `mobile-reviewer`, `functional-qa`.
+**A. Test.** First create the marker file `reports/quality-review/TESTING-LOCK` (one line: the round). While it exists, a project hook
+refuses every file edit outside `reports/quality-review/`, for every agent in this repo, so the testers cannot touch source.
+Then call three sub-agents with fresh context: `desktop-reviewer`, `mobile-reviewer`, `functional-qa`.
 Give each one: the running app's address, test accounts, the round's focus, the user's scope, and the absolute path of its report file.
 Do not give them earlier rounds' conclusions at this point; once they have explored, send the list of issues to regression-check.
+When the testers have returned, delete `reports/quality-review/TESTING-LOCK` before step B. Delete it also when a tester fails or the round
+is interrupted, and on resuming a run that left it behind: until it is gone nobody, the fixer included, can edit source. Never commit it.
 
 **B. Consolidate.** Merge the three reports and the still-open issues, remove duplicates, compare with the docs, find root causes, prioritize,
 update `ISSUE-TRACKER.md`, write `consolidated-report.md`. No valid P0-P2 issue left: apply rule 3.

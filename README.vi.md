@@ -7,7 +7,7 @@ Dành cho một người tự làm: bạn duyệt spec, chọn hướng, và mer
 
 Bản tiếng Anh là bản chính; nội dung các skill viết bằng tiếng Anh, nhưng agent trả lời bạn bằng ngôn ngữ bạn dùng.
 
-> **Trạng thái: bản sớm.** Hook và script cài đặt đã có test (`./tests/run.sh`). Các skill chưa được chạy trọn một lượt trên dự án thật.
+> **Trạng thái: bản sớm.** Hook và script cài đặt đã có test (`./tests/run.sh`). `/verify-setup`, `/spec` và `/build` đã được chạy trên chính repo này; `/mockup` và `/quality-loop` chưa được chạy trên dự án thật.
 
 ## Cách hoạt động
 
@@ -67,8 +67,11 @@ Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo
 |---|---|
 | Không push lên main/master, không force push | `block-main-push.sh` |
 | Không ai sửa được test nghiệm thu khi đang khóa | `protect-acceptance-tests.sh`, bật khi có tệp `product/TEST-LOCK` (chặn công cụ sửa tệp của mọi agent; lệnh shell do bước `git diff` và `git status` trong `/build` bắt) |
-| Tester không sửa source | `reports-only-write.sh` (gói web) |
+| Khi tester đang chạy, không ai sửa được tệp ngoài `reports/quality-review/`, nên tester không sửa được source | `tester-write-lock.sh` (gói web), bật khi có tệp `reports/quality-review/TESTING-LOCK`; `/quality-loop` tạo tệp này trước khi gọi tester và xóa khi tester xong (chặn công cụ sửa tệp của mọi agent, không chặn lệnh shell) |
+| Phiên mới biết trạng thái đã lưu và khóa nào còn bật | `resume-status.sh` |
 | Không xóa đệ quy, `git reset --hard`, `git clean`, `sudo`; không đọc, sửa `.env` | luật cấm trong `settings.json` |
+
+Giới hạn đã biết: hai khóa trên chỉ chặn công cụ sửa tệp, không chặn lệnh shell. Khóa tester tính theo khoảng thời gian chứ không theo agent nào đang ghi; nếu một lượt chạy bị ngắt để sót tệp `reports/quality-review/TESTING-LOCK` thì mọi thao tác sửa tệp ngoài thư mục báo cáo vẫn bị chặn cho tới khi bạn xóa tệp đó (đầu phiên mới sẽ nhắc). Mọi hook đều được đăng ký trong `settings.json`; một gói có thể kèm `settings.json` riêng và script cài gộp nó giống phần lõi.
 
 Hook không thay được việc cấp cho agent key thử và cơ sở dữ liệu thử.
 

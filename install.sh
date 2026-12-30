@@ -5,7 +5,8 @@
 #   ./install.sh --uninstall [--dry-run] <path-to-your-repo>
 #
 # Install copies the core skills, agents and hooks, plus one pack (default: web), and merges
-# the deny rules and hooks into the project's existing .claude/settings.json.
+# the deny rules and hooks of the core, and of the pack when it ships a settings.json,
+# into the project's existing .claude/settings.json.
 # Safe to run again: files are overwritten with the current version, settings are merged without duplicates.
 # Every install records what it copied and what it added to settings.json in
 # .claude/solo-dev-factory.manifest.json.
@@ -36,7 +37,7 @@ while [ $# -gt 0 ]; do
     --pack=*) pack="${1#--pack=}"; pack_given=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     --dry-run) dry_run=1; shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) target="$1"; shift ;;
   esac
 done
@@ -285,7 +286,10 @@ python3 - "$here" "$dest" "$pack" "$manifest_name" <<'PY'
 import hashlib, json, os, sys
 
 here, dest, pack, manifest_name = sys.argv[1:5]
-source_path = os.path.join(here, "core", "settings.json")
+# The settings to merge: the core's, then the pack's own settings.json when it ships one.
+source_paths = [os.path.join(here, "core", "settings.json")]
+if pack != "none" and os.path.exists(os.path.join(here, "packs", pack, "settings.json")):
+    source_paths.append(os.path.join(here, "packs", pack, "settings.json"))
 dest_path = os.path.join(dest, "settings.json")
 manifest_path = os.path.join(dest, manifest_name)
 
@@ -338,8 +342,10 @@ def write_manifest():
 
 write_manifest()  # the copied files are on record even if settings.json below turns out to be unreadable
 
-with open(source_path, encoding="utf-8") as fh:
-    source = json.load(fh)
+sources = []
+for source_path in source_paths:
+    with open(source_path, encoding="utf-8") as fh:
+        sources.append(json.load(fh))
 
 existing = {}
 if os.path.exists(dest_path):
@@ -350,24 +356,25 @@ else:
 
 # Only entries that were not already there are added, and only those are recorded as ours.
 deny = existing.setdefault("permissions", {}).setdefault("deny", [])
-for rule in source["permissions"]["deny"]:
-    if rule not in deny:
-        deny.append(rule)
-        if rule not in added_deny:
-            added_deny.append(rule)
+for source in sources:
+    for rule in source.get("permissions", {}).get("deny", []):
+        if rule not in deny:
+            deny.append(rule)
+            if rule not in added_deny:
+                added_deny.append(rule)
 
 def commands(groups):
     return {h.get("command") for g in groups for h in g.get("hooks", [])}
 
 hooks = existing.setdefault("hooks", {})
-for event, groups in source["hooks"].items():
-    current = hooks.setdefault(event, [])
-    have = commands(current)
-    for group in groups:
-        if not commands([group]) <= have:
-            current.append(group)
-            if group not in added_hooks.setdefault(event, []):
-                added_hooks[event].append(group)
+for source in sources:
+    for event, groups in source.get("hooks", {}).items():
+        current = hooks.setdefault(event, [])
+        for group in groups:
+            if not commands([group]) <= commands(current):
+                current.append(group)
+                if group not in added_hooks.setdefault(event, []):
+                    added_hooks[event].append(group)
 
 write_manifest()
 write_json(dest_path, existing)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drive one feature of solo-dev-factory in a throwaway repo and capture evidence.
-#   drive.sh install | install-merge | push-guard | test-lock
+#   drive.sh install | install-merge | uninstall | push-guard | test-lock | tester-lock
 set -uo pipefail
 
 feature="${1:-}"
@@ -12,8 +12,8 @@ trap 'rm -r "$target"' EXIT
 failed=0
 
 case "$feature" in
-  install|install-merge|uninstall|push-guard|test-lock) ;;
-  *) echo "Usage: drive.sh install | install-merge | uninstall | push-guard | test-lock" >&2; exit 64 ;;
+  install|install-merge|uninstall|push-guard|test-lock|tester-lock) ;;
+  *) echo "Usage: drive.sh install | install-merge | uninstall | push-guard | test-lock | tester-lock" >&2; exit 64 ;;
 esac
 
 snapshot() { # snapshot <folder>: path and checksum of every file outside .git
@@ -141,6 +141,26 @@ PY
     hook protect-acceptance-tests.sh file_path "e2e/ac/login.spec.ts" 0
     python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if any("protect-acceptance-tests.sh" in h.get("command","") and "Write" in g.get("matcher","") for g in s["hooks"]["PreToolUse"] for h in g["hooks"]) else 1)' "$target/.claude/settings.json"
     expect "the lock hook is registered for Edit/Write in the installed settings.json" "$?"
+    ;;
+  tester-lock)
+    hook tester-write-lock.sh file_path "src/app.tsx" 0
+    mkdir -p "$target/reports/quality-review"
+    printf 'round 01\n' > "$target/reports/quality-review/TESTING-LOCK"
+    echo "# reports/quality-review/TESTING-LOCK now exists: the lock is on" >> "$log"
+    hook tester-write-lock.sh file_path "src/app.tsx" 2
+    expect "the refusal names the file and the marker" "$(grep -q 'Blocked: .*src/app.tsx.*reports/quality-review/TESTING-LOCK' "$log" && echo 0 || echo 1)"
+    hook tester-write-lock.sh file_path "reports/other.md" 2
+    hook tester-write-lock.sh file_path "reports/quality-review-notes/a.md" 2
+    hook tester-write-lock.sh file_path "reports/quality-review/round-01/desktop-review.md" 0
+    hook tester-write-lock.sh file_path "reports/quality-review/STATUS.md" 0
+    run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/resume-status.sh"
+    expect "the session-start hook says a tester write lock is active and names the marker" "$(grep -q 'tester write lock is active: reports/quality-review/TESTING-LOCK' "$log" && echo 0 || echo 1)"
+    rm "$target/reports/quality-review/TESTING-LOCK"
+    echo "# reports/quality-review/TESTING-LOCK removed: the lock is off" >> "$log"
+    hook tester-write-lock.sh file_path "src/app.tsx" 0
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if sum("tester-write-lock.sh" in h.get("command","") and "Write" in g.get("matcher","") for g in s["hooks"]["PreToolUse"] for h in g["hooks"]) == 1 else 1)' "$target/.claude/settings.json"
+    expect "the tester lock hook is registered for Edit/Write exactly once in the installed settings.json" "$?"
+    cp "$target/.claude/settings.json" "$evidence/settings.json"
     ;;
 esac
 
