@@ -69,22 +69,60 @@ lock_case 0 "e2e/other/x.ts"
 rm "$project/product/TEST-LOCK"
 lock_case 0 "e2e/ac/x.spec.ts"                 # lock lifted
 
-echo "reports-only-write.sh"
-report_case() { # report_case <expected> <file path>
-  payload file_path "$2" "$project" | "$root/packs/web/hooks/reports-only-write.sh" 2>/dev/null
-  check "tester write: $2" "$1" "$?"
+echo "tester-write-lock.sh"
+site="$work/site"
+mkdir -p "$site/reports/quality-review" "$site/product"
+tester_case() { # tester_case <expected> <file path> [key, default file_path]
+  payload "${3:-file_path}" "$2" "$site" | CLAUDE_PROJECT_DIR="$site" "$root/packs/web/hooks/tester-write-lock.sh" 2>/dev/null
+  check "tester lock: $2" "$1" "$?"
 }
-report_case 0 "reports/quality-review/round-01/desktop-review.md"
-report_case 0 "$project/reports/quality-review/STATUS.md"
-report_case 2 "src/app.tsx"
-report_case 2 "reports/other.md"
-report_case 2 "reports/quality-review-fake/a.md"
+tester_case 0 "src/app.tsx"                    # no reports/quality-review/TESTING-LOCK: nothing is locked
+tester_case 0 "reports/other.md"
+printf 'round 01\n' > "$site/reports/quality-review/TESTING-LOCK"
+tester_case 2 "src/app.tsx"
+tester_case 2 "$site/src/app.tsx"
+tester_case 2 "notebooks/a.ipynb" notebook_path
+tester_case 0 "reports/quality-review/round-01/desktop-review.md"
+tester_case 0 "$site/reports/quality-review/STATUS.md"
+tester_case 2 "reports/other.md"               # look-alike paths outside the report folder
+tester_case 2 "reports/quality-review-fake/a.md"
+tester_case 2 "reports/quality-review"
+tester_case 2 "docs/reports/quality-review/a.md"
+tester_case 2 "reports/quality-review/../../src/app.tsx"
+mkdir -p "$work/site-worktree/reports/quality-review" "$work/site-unlocked/reports/quality-review"
+printf 'round 01\n' > "$work/site-worktree/reports/quality-review/TESTING-LOCK"
+tester_case 2 "$work/site-worktree/src/app.tsx"                          # another checkout with its own marker, outside CLAUDE_PROJECT_DIR
+tester_case 0 "$work/site-worktree/reports/quality-review/round-01/a.md"
+tester_case 0 "$work/site-unlocked/src/app.tsx"                          # a checkout with no marker
+msg="$(payload file_path "src/app.tsx" "$site" | "$root/packs/web/hooks/tester-write-lock.sh" 2>&1 >/dev/null)"
+check "tester lock: the refusal names the file, the report folder, the marker and the coordinator" 0 \
+  "$(case "$msg" in *src/app.tsx*reports/quality-review/*coordinator*reports/quality-review/TESTING-LOCK*) echo 0 ;; *) echo 1 ;; esac)"
+printf 'otp-login\nabc1234\n' > "$site/product/TEST-LOCK"   # both locks on: each hook judges on its own
+payload file_path "tests/acceptance/a.spec.ts" "$site" | "$root/core/hooks/protect-acceptance-tests.sh" 2>/dev/null
+check "both locks: the test lock still blocks tests/acceptance/a.spec.ts" 2 "$?"
+tester_case 2 "tests/acceptance/a.spec.ts"
+tester_case 0 "reports/quality-review/round-01/x.md"
+rm "$site/reports/quality-review/TESTING-LOCK"
+tester_case 0 "src/app.tsx"                    # lock lifted
 
 echo "resume-status.sh"
 out="$(CLAUDE_PROJECT_DIR="$work/empty" "$root/core/hooks/resume-status.sh")"
 check "silent without state" 0 "$([ -z "$out" ] && echo 0 || echo 1)"
 out="$(CLAUDE_PROJECT_DIR="$project" "$root/core/hooks/resume-status.sh")"
 check "prints saved state" 0 "$(printf '%s' "$out" | grep -q 'acceptance_dir: e2e/ac' && echo 0 || echo 1)"
+check "names no lock when no marker exists" 0 "$(printf '%s' "$out" | grep -q -e 'TEST-LOCK' -e 'TESTING-LOCK' && echo 1 || echo 0)"
+mkdir -p "$work/locked/product" "$work/locked/reports/quality-review"
+printf 'round 01\n' > "$work/locked/reports/quality-review/TESTING-LOCK"
+out="$(CLAUDE_PROJECT_DIR="$work/locked" "$root/core/hooks/resume-status.sh")"
+check "a tester marker left behind: says the lock is active and that deleting the marker lifts it" 0 \
+  "$(printf '%s' "$out" | grep -q 'tester write lock is active' && printf '%s' "$out" | grep -q 'deleting reports/quality-review/TESTING-LOCK lifts the lock' && echo 0 || echo 1)"
+check "a tester marker alone does not mention the acceptance test lock" 0 "$(printf '%s' "$out" | grep -q 'product/TEST-LOCK' && echo 1 || echo 0)"
+rm "$work/locked/reports/quality-review/TESTING-LOCK"
+printf 'otp-login\nabc1234\n' > "$work/locked/product/TEST-LOCK"
+out="$(CLAUDE_PROJECT_DIR="$work/locked" "$root/core/hooks/resume-status.sh")"
+check "a test lock marker left behind: says the lock is active and that deleting the marker lifts it" 0 \
+  "$(printf '%s' "$out" | grep -q 'acceptance test lock is active' && printf '%s' "$out" | grep -q 'deleting product/TEST-LOCK lifts the lock' && echo 0 || echo 1)"
+check "a test lock marker alone does not mention the tester lock" 0 "$(printf '%s' "$out" | grep -q 'TESTING-LOCK' && echo 1 || echo 0)"
 
 echo "install.sh"
 app="$work/app"
@@ -105,16 +143,23 @@ assert "./mine.sh" in pre, "existing hook lost"
 assert sum("block-main-push.sh" in c for c in pre) == 1, "hook duplicated or missing"
 assert len(s["hooks"]["SessionStart"]) == 1, "session hook duplicated or missing"
 assert sum("protect-acceptance-tests.sh" in c for c in pre) == 1, "project-level test lock hook duplicated or missing"
+lock = [g for g in s["hooks"]["PreToolUse"] if any("tester-write-lock.sh" in h["command"] for h in g["hooks"])]
+assert len(lock) == 1, "the web pack's tester lock hook is not registered exactly once after two installs"
+assert lock[0]["matcher"] == "Edit|Write|NotebookEdit", "the tester lock hook is not registered for the file-editing tools"
+assert not os.path.exists(os.path.join(app, ".claude", "hooks", "reports-only-write.sh")), "the removed tester hook is still installed"
 for path in ["skills/spec/SKILL.md", "skills/build/SKILL.md", "skills/mockup/SKILL.md",
              "skills/quality-loop/rounds.md", "agents/feature-builder.md", "agents/functional-qa.md",
-             "hooks/reports-only-write.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
+             "hooks/tester-write-lock.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
     assert os.path.exists(os.path.join(app, ".claude", path)), "missing " + path
-assert os.access(os.path.join(app, ".claude", "hooks", "block-main-push.sh"), os.X_OK), "hook not executable"
+for hook in ["block-main-push.sh", "tester-write-lock.sh"]:
+    assert os.access(os.path.join(app, ".claude", "hooks", hook), os.X_OK), "hook not executable: " + hook
 PY
 check "settings merged, files in place" 0 "$?"
 bare="$work/bare"; mkdir -p "$bare"
 "$root/install.sh" "$bare" --pack none >/dev/null; check "installs core only" 0 "$?"
 check "core-only has no web skill" 0 "$([ ! -e "$bare/.claude/skills/mockup" ] && echo 0 || echo 1)"
+check "core-only has no tester lock script" 0 "$([ ! -e "$bare/.claude/hooks/tester-write-lock.sh" ] && echo 0 || echo 1)"
+check "core-only settings.json and manifest do not register the tester lock" 0 "$(grep -q 'tester-write-lock' "$bare/.claude/settings.json" "$bare/.claude/solo-dev-factory.manifest.json" && echo 1 || echo 0)"
 "$root/install.sh" "$bare" --pack nope >/dev/null 2>&1; check "rejects unknown pack" 1 "$?"
 
 echo "install.sh manifest and --uninstall"
@@ -130,10 +175,13 @@ import hashlib, json, os, sys
 own, root = sys.argv[1], sys.argv[2]
 m = json.load(open(os.path.join(own, ".claude", "solo-dev-factory.manifest.json")))
 ours = json.load(open(os.path.join(root, "core", "settings.json")))
+web = json.load(open(os.path.join(root, "packs", "web", "settings.json")))
+merged = {event: ours["hooks"].get(event, []) + web["hooks"].get(event, []) for event in list(ours["hooks"]) + [e for e in web["hooks"] if e not in ours["hooks"]]}
 rec = m["settings"]
 assert "Bash(sudo *)" not in rec["deny"] and "Bash(curl *)" not in rec["deny"], "a rule the user already had is recorded as ours"
 assert sorted(rec["deny"]) == sorted(r for r in ours["permissions"]["deny"] if r != "Bash(sudo *)"), "added deny rules not recorded exactly once"
-assert rec["hooks"] == ours["hooks"], "added hooks not recorded exactly once"
+assert rec["hooks"] == merged, "added hooks (core and web pack) not recorded exactly once"
+assert sum("tester-write-lock.sh" in h["command"] for g in rec["hooks"]["PreToolUse"] for h in g["hooks"]) == 1, "the web pack's hook is not recorded in the manifest exactly once"
 assert rec["file_created"] is False, "an existing settings.json is recorded as created by the installer"
 paths = [f["path"] for f in m["files"]]
 assert len(paths) == len(set(paths)), "duplicate file entries after a second install"
