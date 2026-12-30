@@ -4,7 +4,9 @@
 
 - Print the first 40 lines of `product/STATE.md` when it exists.
 - Print the first 40 lines of `reports/quality-review/STATUS.md` when a quality run is unfinished.
-- Print nothing when neither exists.
+- Say that the acceptance test lock is active when `product/TEST-LOCK` exists, and that deleting the marker lifts it.
+- Say that a tester write lock is active when `reports/quality-review/TESTING-LOCK` exists, and that deleting the marker lifts it.
+- Print nothing when none of these exists.
 
 ## How to get to it (user POV)
 

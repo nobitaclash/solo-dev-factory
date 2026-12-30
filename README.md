@@ -37,7 +37,7 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 ./solo-dev-factory/install.sh /path/to/your/repo
 ```
 
-This copies the skills, agents and hooks into `/path/to/your/repo/.claude/` and merges the deny rules and hooks into your existing `.claude/settings.json` without removing anything of yours. Run it again to update.
+This copies the skills, agents and hooks into `/path/to/your/repo/.claude/` and merges the deny rules and hooks, the core's and the pack's, into your existing `.claude/settings.json` without removing anything of yours. Run it again to update.
 
 Options: `--pack web` (default) or `--pack none` for the core only.
 
@@ -78,12 +78,12 @@ The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ign
 |---|---|---|
 | No push to main/master, no force push | `block-main-push.sh` | Every agent `git push` |
 | Nobody edits the acceptance tests while they are locked | `protect-acceptance-tests.sh`, active while `product/TEST-LOCK` exists | File-editing tools, every agent. Shell edits are caught by `git diff` and `git status` checks against the lock commit during `/build` |
-| Testers cannot edit source | `reports-only-write.sh` *(web pack)* | File-writing tools; testers may only write under `reports/quality-review/` |
+| Nobody edits outside `reports/quality-review/` while testers run, so testers cannot edit source | `tester-write-lock.sh` *(web pack)*, active while `reports/quality-review/TESTING-LOCK` exists | File-editing tools, every agent. `/quality-loop` creates the marker before calling the testers and deletes it when they have returned |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | deny rules in `settings.json` | Every agent |
 | No reading or editing `.env` files | deny rules in `settings.json` | Every agent |
-| A new session knows the saved state | `resume-status.sh` | Loaded at session start |
+| A new session knows the saved state, and any lock still on | `resume-status.sh` | Loaded at session start |
 
-**Known limits.** The test lock and the tester hook cover the file tools, not shell commands. The tester hook (`reports-only-write.sh`) is declared in the tester agents' own files; a hook declared that way did not fire in the one session where it was probed, so treat it as unverified. The other hooks are registered in `settings.json`, and that kind has been seen blocking real tool calls. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
+**Known limits.** The test lock and the tester lock cover the file tools, not shell commands: a tester can still change a file with `sed` or a redirect. The tester lock is a time window, not a check on who is writing: while its marker exists it stops every agent in the repo, and a marker left behind by an interrupted run keeps blocking edits until you delete it (the session-start output names it). All hooks are registered in `settings.json`, and that kind has been seen blocking real tool calls; a hook declared in an agent's own file did not fire in the one session where it was probed, so none is declared that way. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
 
 If you prefer agents to push straight to main, remove the `block-main-push.sh` entry from `.claude/settings.json` in your repo.
 
@@ -98,7 +98,8 @@ core/         works for any kind of project
 packs/web/    the stages that depend on the kind of product
   skills/     mockup, quality-loop
   agents/     desktop-reviewer, mobile-reviewer, functional-qa, quality-fixer
-  hooks/      reports-only-write
+  hooks/      tester-write-lock
+  settings.json  the pack's own hook registration, merged like the core one
 install.sh    copies core + one pack into a repo's .claude/; --uninstall removes them again
 tests/run.sh  tests for the hooks and the installer
 tests/acceptance/  locked acceptance tests, one script per spec
@@ -111,7 +112,7 @@ A pack supplies the two stages the core leaves open:
 - **Direction** (stage 2): a skill that produces options for the user to choose from and writes `product/direction/<slug>/CHOSEN.md`.
 - **Quality** (stage 4): a skill that tests the product the way its users experience it and opens fix PRs.
 
-Create `packs/<name>/` with `skills/`, `agents/`, optional `hooks/`, and a `PACK.md`. A game pack, for example, would replace mockups with a playable prototype and the responsive testers with play-testers. Pull requests welcome.
+Create `packs/<name>/` with `skills/`, `agents/`, optional `hooks/`, and a `PACK.md`. A pack that needs a hook registered or a deny rule ships its own `settings.json` in the same shape as `core/settings.json`; the installer merges it into the target's `settings.json` only when that pack is installed, and `--uninstall` removes it again. A game pack, for example, would replace mockups with a playable prototype and the responsive testers with play-testers. Pull requests welcome.
 
 ## Using Claude Code subscriptions
 
