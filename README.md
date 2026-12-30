@@ -7,7 +7,7 @@ Built for one developer: you approve the spec, pick the direction, and merge. Th
 
 It replaces the long prompt you keep retyping with a few short commands, and it replaces "please don't do X" with hooks that stop X.
 
-> **Status: early.** The hooks and the installer are covered by tests (`./tests/run.sh`). The skills have not yet been run end to end on a real project. Expect rough edges and please report them.
+> **Status: early.** The hooks and the installer are covered by tests (`./tests/run.sh`). `/verify-setup`, `/spec` and `/build` have been run on this repo itself, twice for `/build`; `/mockup` and `/quality-loop` have not yet been run on a real project. Expect rough edges and please report them.
 
 ## How it works
 

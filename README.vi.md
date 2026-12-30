@@ -7,7 +7,7 @@ Dành cho một người tự làm: bạn duyệt spec, chọn hướng, và mer
 
 Bản tiếng Anh là bản chính; nội dung các skill viết bằng tiếng Anh, nhưng agent trả lời bạn bằng ngôn ngữ bạn dùng.
 
-> **Trạng thái: bản sớm.** Hook và script cài đặt đã có test (`./tests/run.sh`). Các skill chưa được chạy trọn một lượt trên dự án thật.
+> **Trạng thái: bản sớm.** Hook và script cài đặt đã có test (`./tests/run.sh`). `/verify-setup`, `/spec` và `/build` đã được chạy trên chính repo này; `/mockup` và `/quality-loop` chưa được chạy trên dự án thật.
 
 ## Cách hoạt động
 
