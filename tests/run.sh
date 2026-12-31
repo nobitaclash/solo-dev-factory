@@ -105,6 +105,96 @@ tester_case 0 "reports/quality-review/round-01/x.md"
 rm "$site/reports/quality-review/TESTING-LOCK"
 tester_case 0 "src/app.tsx"                    # lock lifted
 
+echo "tester-lock.sh"
+qa="$work/qa"
+mkdir -p "$qa/src"
+qr="$qa/reports/quality-review"
+tlock() { # tlock <args...>: run the switch for the project $qa; sets $out (stdout and stderr) and $code
+  out="$(cd "$work" && CLAUDE_PROJECT_DIR="$qa" "$root/packs/web/hooks/tester-lock.sh" "$@" 2>&1)"
+  code=$?
+}
+holds() { # holds <description> <test args...>: the condition is true
+  local what="$1"; shift
+  if test "$@"; then check "$what" 0 0; else check "$what" 0 1; fi
+}
+says() { # says <description> <text>: $out contains the text
+  check "$1" 0 "$(printf '%s' "$out" | grep -q -F -- "$2" && echo 0 || echo 1)"
+}
+check "tester-lock.sh is executable" 0 "$([ -x "$root/packs/web/hooks/tester-lock.sh" ] && echo 0 || echo 1)"
+tlock status
+check "switch: status with no reports folder" 0 "$code"
+says "switch: status says the lock is off" "lock is off"
+tlock off
+check "switch: off while the lock is off" 0 "$code"
+says "switch: off says the lock was not on" "was not on"
+holds "switch: status and off create nothing" ! -e "$qa/reports"
+for bad in "" 0 00 abc 3x -1 1.5 ../x round-03 "3 4"; do
+  if [ -z "$bad" ]; then tlock on; else tlock on "$bad"; fi
+  check "switch: on with the round '$bad' is refused" 64 "$code"
+  says "switch: on with the round '$bad' prints the usage" "Usage: tester-lock.sh on <round> | off | status"
+done
+tlock on 3 4
+check "switch: on with two rounds is refused" 64 "$code"
+tlock
+check "switch: no sub-command is refused" 64 "$code"
+tlock lift
+check "switch: an unknown sub-command is refused" 64 "$code"
+holds "switch: refused calls create nothing" ! -e "$qa/reports"
+tlock on 3
+check "switch: on 3" 0 "$code"
+says "switch: on says which round is on" "lock is on for round-03"
+holds "switch: on 3 creates round-03/work/" -d "$qr/round-03/work"
+holds "switch: the marker names the round" "$(cat "$qr/TESTING-LOCK")" = "round-03"
+holds "switch: a fresh ignore file holds the two rules" "$(grep -v '^#' "$qr/.gitignore")" = "round-*/work/"$'\n'"TESTING-LOCK"
+payload file_path "src/app.tsx" "$qa" | "$root/packs/web/hooks/tester-write-lock.sh" 2>/dev/null
+check "switch: the lock hook blocks src/app.tsx after on" 2 "$?"
+payload file_path "reports/quality-review/round-03/work/drive.mjs" "$qa" | "$root/packs/web/hooks/tester-write-lock.sh" 2>/dev/null
+check "switch: the lock hook allows round-03/work/drive.mjs after on" 0 "$?"
+tlock status
+check "switch: status while the lock is on" 0 "$code"
+says "switch: status says on and names the round" "lock is on for round-03"
+tlock on 4
+check "switch: on while the lock is already on is refused" 1 "$code"
+says "switch: already on names the round the lock is on for" "already on for round-03"
+says "switch: already on says how to lift it" "tester-lock.sh off"
+holds "switch: already on leaves the marker as it was" "$(cat "$qr/TESTING-LOCK")" = "round-03"
+holds "switch: already on creates no folder for the refused round" ! -e "$qr/round-04"
+printf 'console.log(1);\n' > "$qr/round-03/work/drive.mjs"
+tlock off
+check "switch: off while the lock is on" 0 "$code"
+says "switch: off says the lock has been lifted" "has been lifted"
+holds "switch: off removes the marker" ! -e "$qr/TESTING-LOCK"
+holds "switch: off keeps the working files" -f "$qr/round-03/work/drive.mjs"
+holds "switch: off keeps the ignore file" -f "$qr/.gitignore"
+payload file_path "src/app.tsx" "$qa" | "$root/packs/web/hooks/tester-write-lock.sh" 2>/dev/null
+check "switch: the lock hook allows src/app.tsx after off" 0 "$?"
+cp "$qr/.gitignore" "$work/ignore-first"
+for pair in 7:07 07:07 007:07 12:12 0120:120; do
+  tlock on "${pair%%:*}"
+  check "switch: on ${pair%%:*}" 0 "$code"
+  holds "switch: round ${pair%%:*} gives round-${pair##*:}/work/" -d "$qr/round-${pair##*:}/work"
+  tlock off
+done
+holds "switch: only the padded round folders exist" "$(cd "$qr" && echo round-*)" = "round-03 round-07 round-12 round-120"
+check "switch: running on again leaves the ignore file unchanged" 0 "$(cmp -s "$work/ignore-first" "$qr/.gitignore" && echo 0 || echo 1)"
+printf 'notes.txt\nTESTING-LOCK\n*.tmp' > "$qr/.gitignore"   # the owner's file: one kit line already there, no final newline
+tlock on 1
+check "switch: on with the owner's ignore file" 0 "$code"
+holds "switch: the owner's lines stay and only the missing rule is added" "$(cat "$qr/.gitignore")" = "notes.txt"$'\n'"TESTING-LOCK"$'\n'"*.tmp"$'\n'"round-*/work/"
+printf 'left by hand\n' > "$qr/TESTING-LOCK"   # a marker not written by the script
+tlock status
+says "switch: status shows what a hand-made marker says" "lock is on for left by hand"
+tlock off
+git -C "$qa" init -q
+printf '# Mobile review\n' > "$qr/round-03/mobile-review.md"
+printf 'round-03\n' > "$qr/TESTING-LOCK"
+untracked="$(git -C "$qa" status --porcelain --untracked-files=all -- reports)"
+check "switch: git lists the report" 0 "$(printf '%s\n' "$untracked" | grep -q -F 'round-03/mobile-review.md' && echo 0 || echo 1)"
+check "switch: git lists neither the working files nor the marker" 0 "$(printf '%s\n' "$untracked" | grep -q -e '/work/' -e 'TESTING-LOCK' && echo 1 || echo 0)"
+rm "$qr/TESTING-LOCK"
+out="$(cd "$qa" && env -u CLAUDE_PROJECT_DIR "$root/packs/web/hooks/tester-lock.sh" on 2 2>&1)"
+check "switch: without CLAUDE_PROJECT_DIR the project is the current folder" 0 "$([ -f "$qr/TESTING-LOCK" ] && [ -d "$qr/round-02/work" ] && echo 0 || echo 1)"
+
 echo "resume-status.sh"
 out="$(CLAUDE_PROJECT_DIR="$work/empty" "$root/core/hooks/resume-status.sh")"
 check "silent without state" 0 "$([ -z "$out" ] && echo 0 || echo 1)"
@@ -262,16 +352,16 @@ assert lock[0]["matcher"] == "Edit|Write|NotebookEdit", "the tester lock hook is
 assert not os.path.exists(os.path.join(app, ".claude", "hooks", "reports-only-write.sh")), "the removed tester hook is still installed"
 for path in ["skills/spec/SKILL.md", "skills/build/SKILL.md", "skills/mockup/SKILL.md",
              "skills/quality-loop/rounds.md", "agents/feature-builder.md", "agents/functional-qa.md",
-             "hooks/tester-write-lock.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
+             "hooks/tester-write-lock.sh", "hooks/tester-lock.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
     assert os.path.exists(os.path.join(app, ".claude", path)), "missing " + path
-for hook in ["block-main-push.sh", "tester-write-lock.sh", "project-settings.sh", "project-rules.sh"]:
+for hook in ["block-main-push.sh", "tester-write-lock.sh", "tester-lock.sh", "project-settings.sh", "project-rules.sh"]:
     assert os.access(os.path.join(app, ".claude", "hooks", hook), os.X_OK), "hook not executable: " + hook
 PY
 check "settings merged, files in place" 0 "$?"
 bare="$work/bare"; mkdir -p "$bare"
 "$root/install.sh" "$bare" --pack none >/dev/null; check "installs core only" 0 "$?"
 check "core-only has no web skill" 0 "$([ ! -e "$bare/.claude/skills/mockup" ] && echo 0 || echo 1)"
-check "core-only has no tester lock script" 0 "$([ ! -e "$bare/.claude/hooks/tester-write-lock.sh" ] && echo 0 || echo 1)"
+check "core-only has no tester lock script" 0 "$([ ! -e "$bare/.claude/hooks/tester-write-lock.sh" ] && [ ! -e "$bare/.claude/hooks/tester-lock.sh" ] && echo 0 || echo 1)"
 check "core-only settings.json and manifest do not register the tester lock" 0 "$(grep -q 'tester-write-lock' "$bare/.claude/settings.json" "$bare/.claude/solo-dev-factory.manifest.json" && echo 1 || echo 0)"
 "$root/install.sh" "$bare" --pack nope >/dev/null 2>&1; check "rejects unknown pack" 1 "$?"
 

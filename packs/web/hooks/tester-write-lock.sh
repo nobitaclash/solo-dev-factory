@@ -3,7 +3,7 @@
 # while a tester write lock is active, blocks every write outside reports/quality-review/.
 #
 # The lock is active when reports/quality-review/TESTING-LOCK exists in the repo that owns the file being written.
-# /quality-loop creates that marker before calling the testers and removes it when they have returned.
+# /quality-loop creates that marker before calling the testers and removes it when they have returned (tester-lock.sh on / off).
 # The lock is a time window, not a check on who is writing: it applies to every agent in that repo.
 python3 -c '
 import json, os, sys
