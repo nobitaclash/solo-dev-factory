@@ -57,6 +57,7 @@ fi
 if [ "$feature" = "uninstall" ]; then
   # A repo that already has the user's own skill, hook and settings, one deny rule shared with the installer.
   mkdir -p "$target/.claude/skills/my-skill" "$target/.claude/hooks"
+  printf '# Working rules\n\nRun the tests before you commit.\n' > "$target/AGENTS.md"
   printf -- '---\nname: my-skill\ndescription: mine\n---\nMine.\n' > "$target/.claude/skills/my-skill/SKILL.md"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$target/.claude/hooks/my-hook.sh"
   printf '{"permissions":{"allow":["Bash(npm test)"],"deny":["Bash(curl *)","Bash(sudo *)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"./mine.sh"}]}]}}\n' > "$target/.claude/settings.json"
@@ -70,6 +71,7 @@ expect "installer exits 0" "$?"
 case "$feature" in
   uninstall)
     expect "install wrote a manifest" "$([ -f "$target/.claude/solo-dev-factory.manifest.json" ] && echo 0 || echo 1)"
+    expect "install added the pointer block to the user's AGENTS.md" "$(grep -q -x -F '<!-- solo-dev-factory:begin -->' "$target/AGENTS.md" && echo 0 || echo 1)"
     printf '\nMy own note.\n' >> "$target/.claude/skills/spec/template.md"
     echo "# the user edits .claude/skills/spec/template.md after installing" >> "$log"
     snapshot "$target" > "$evidence/before-dry-run.txt"
