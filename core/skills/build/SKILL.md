@@ -11,6 +11,7 @@ Spec to build: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
 Run `.claude/hooks/project-settings.sh` to get `specs_dir`, `direction_dir`, `acceptance_dir` and `check_command`. If it exits non-zero, stop and show its message.
+Run `.claude/hooks/project-rules.sh build` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 You coordinate: hand work to sub-agents, verify it yourself, and take no agent's self-report as proof.
 
 ## Entry conditions
@@ -60,6 +61,7 @@ Do this yourself after the builder reports done:
 2. Build, lint, type check, the full test suite. Compared with the starting results: no new failures.
    When `check_command` is set, run it too, from the repo root, in addition to the acceptance tests, and report its real exit code.
    A non-zero exit is a failure: no PR is opened while it fails.
+   Run the commands the project's rules list for this stage as well and report their real exit codes; a failing one counts like a failing `check_command`.
 3. Drive the real app through every `AC-n` on the surface the user uses, and read the console and network output. For a web UI, do it at 1440x900 and 390x844.
 4. Read the diff: nothing outside the spec, no keys or secrets, no unneeded dependency.
 5. If the spec is high risk or changes a data structure: check that the previous version of the code still runs against the new data, and write down how to roll back.

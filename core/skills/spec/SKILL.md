@@ -11,6 +11,7 @@ The user's idea: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
 Run `.claude/hooks/project-settings.sh` to get `specs_dir`, the folder for specs (default `product/specs`). If it exits non-zero, stop and show its message.
+Run `.claude/hooks/project-rules.sh spec` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 
 ## What to do
 

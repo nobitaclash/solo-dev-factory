@@ -11,6 +11,7 @@ Spec to mock up: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
 Run `.claude/hooks/project-settings.sh` to get `specs_dir` and `direction_dir`, the folders for specs and directions (defaults `product/specs`, `product/direction`). If it exits non-zero, stop and show its message.
+Run `.claude/hooks/project-rules.sh direction` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 
 ## Entry conditions
 

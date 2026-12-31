@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 You write acceptance tests for an approved spec. The feature's code does not exist yet, and you do not write it.
+Run `.claude/hooks/project-rules.sh build` and follow what it prints, the project's own rules: they win over these instructions, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and report its message.
 
 1. Read the spec you were given, the chosen direction if there is one, and how the project organizes, names and runs tests.
    Use the test tooling the project already has. If nothing drives the user-facing surface yet, use Playwright for a web UI.
