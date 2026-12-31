@@ -39,7 +39,7 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 
 This copies the skills, agents and hooks into `/path/to/your/repo/.claude/` and merges the deny rules and hooks, the core's and the pack's, into your existing `.claude/settings.json` without removing anything of yours. Run it again to update.
 
-Options: `--pack web` (default) or `--pack none` for the core only.
+Options: `--pack web` (default) or `--pack none` for the core only. `--dry-run` prints what the install would add, replace and merge, and changes nothing; use it first on a repo that already has a `.claude/` folder.
 
 Then commit `.claude/`, open Claude Code at the root of your repo, and run:
 

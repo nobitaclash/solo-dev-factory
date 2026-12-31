@@ -34,7 +34,7 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 
 Script chép skill, agent, hook vào `.claude/` của repo và gộp luật cấm cùng hook vào `.claude/settings.json` sẵn có, không xóa gì của bạn. Chạy lại để cập nhật.
 
-Tùy chọn: `--pack web` (mặc định) hoặc `--pack none` để chỉ cài phần lõi.
+Tùy chọn: `--pack web` (mặc định) hoặc `--pack none` để chỉ cài phần lõi. `--dry-run` in ra việc cài sẽ thêm, ghi đè và gộp những gì mà không đổi gì; nên chạy trước với repo đã có sẵn thư mục `.claude/`.
 
 Sau đó commit `.claude/`, mở Claude Code ở thư mục gốc repo và gõ `/verify-setup`.
 
