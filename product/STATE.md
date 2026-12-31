@@ -8,4 +8,4 @@ acceptance_dir: tests/acceptance
 | tester-write-lock | done | merged | medium | PR #4 | 2026-12-30 | None |
 | install-preview | done | merged | medium | PR #6 | 2026-12-31 | None |
 | project-paths | done | merged | medium | PR #7 | 2026-12-31 | None |
-| agents-pointer | build | in progress | medium | feature/agents-pointer | 2026-12-31 | /build: write and lock acceptance tests |
+| agents-pointer | build | in progress | medium | feature/agents-pointer | 2026-12-31 | /build: implement against locked tests · test lock: fcfe038 |
