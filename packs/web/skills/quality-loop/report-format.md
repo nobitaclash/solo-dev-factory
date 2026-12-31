@@ -4,6 +4,7 @@ Stored at the repo root, outside any temporary worktree:
 
 ```
 reports/quality-review/
+├── .gitignore              ignores round-*/work/ and TESTING-LOCK
 ├── STATUS.md
 ├── ISSUE-TRACKER.md
 ├── round-01/ ... round-NN/
@@ -13,9 +14,23 @@ reports/quality-review/
 │   ├── consolidated-report.md
 │   ├── implementation.md
 │   ├── verification.md
-│   └── screenshots/
+│   └── work/               working files, ignored by Git
+│       ├── (scripts, data, logs)
+│       └── screenshots/
 └── FINAL-REPORT.md
 ```
+
+`.claude/hooks/tester-lock.sh on <round>` creates the round folder, its `work/` subfolder and the `.gitignore`.
+
+## Deliverables and working files
+
+- **Deliverables** are committed: the three testers' reports, the consolidated report, `implementation.md`, `verification.md`,
+  and `STATUS.md`, `ISSUE-TRACKER.md`, `FINAL-REPORT.md`. Only these sit directly in the round folder and in `reports/quality-review/`.
+- **Working files** are everything a tester produces to get there: drive scripts, data and measurement files, logs, screenshots.
+  They go under the round's `work/` folder (screenshots in `work/screenshots/`) and Git ignores them, so a commit of a round holds only the deliverables.
+- A report cites a screenshot by its file name, for example `work/screenshots/checkout-390.png`. Cited screenshots are local evidence:
+  they stay on the machine that ran the round and are not committed unless the owner asks for them to be.
+- Rounds written before `work/` existed keep their layout (`round-NN/screenshots/`); do not move them.
 
 ## Each issue
 

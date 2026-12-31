@@ -36,13 +36,17 @@ Without design docs, rely on common UX conventions and the product's own consist
 
 Focus per round: see [rounds.md](rounds.md).
 
-**A. Test.** First create the marker file `reports/quality-review/TESTING-LOCK` (one line: the round). While it exists, a project hook
-refuses every file edit outside `reports/quality-review/`, for every agent in this repo, so the testers cannot touch source.
+**A. Test.** First switch the tester write lock on: run `.claude/hooks/tester-lock.sh on <round>`. It creates the round folder with its
+`work/` subfolder, makes sure Git ignores the working files, and creates the marker file `reports/quality-review/TESTING-LOCK`.
+While the marker exists, a project hook refuses every file edit outside `reports/quality-review/`, for every agent in this repo,
+so the testers cannot touch source. If the command exits non-zero, stop and show its message.
 Then call three sub-agents with fresh context: `desktop-reviewer`, `mobile-reviewer`, `functional-qa`.
-Give each one: the running app's address, test accounts, the round's focus, the user's scope, and the absolute path of its report file.
+Give each one: the running app's address, test accounts, the round's focus, the user's scope, the absolute path of its report file,
+and the absolute path of the round's `work/` folder, where its scripts, data, logs and screenshots go.
 Do not give them earlier rounds' conclusions at this point; once they have explored, send the list of issues to regression-check.
-When the testers have returned, delete `reports/quality-review/TESTING-LOCK` before step B. Delete it also when a tester fails or the round
-is interrupted, and on resuming a run that left it behind: until it is gone nobody, the fixer included, can edit source. Never commit it.
+When the testers have returned, run `.claude/hooks/tester-lock.sh off` before step B; it removes the marker `reports/quality-review/TESTING-LOCK` and nothing else.
+Run it also when a tester fails or the round is interrupted, and on resuming a run that left the lock on
+(`.claude/hooks/tester-lock.sh status` tells): until the marker is gone nobody, the fixer included, can edit source.
 
 **B. Consolidate.** Merge the three reports and the still-open issues, remove duplicates, compare with the docs, find root causes, prioritize,
 update `ISSUE-TRACKER.md`, write `consolidated-report.md`. No valid P0-P2 issue left: apply rule 3.
@@ -55,7 +59,8 @@ When `check_command` is set, run it after each fixing round and record its real 
 Run the commands the project's rules list for this stage the same way: a failing one means the round is not done.
 Anything still broken goes back to step C within the same round (it does not count as a new round).
 
-**E. Integrate.** Commit, sync with the latest main, rerun the checks, push the branch, open or update the PR,
+**E. Integrate.** Commit: only the deliverables of the round are committed (the reports; see [report-format.md](report-format.md));
+the round's `work/` folder and the lock marker are ignored by Git, so do not force-add them. Sync with the latest main, rerun the checks, push the branch, open or update the PR,
 and record the commit hash and PR link in the report. If `product/STATE.md` exists, update the related feature's row
 (stage `quality`, status `awaiting merge`, PR number). Stop the browsers, dev servers and temporary worktrees you started; touch nothing outside this task.
 
