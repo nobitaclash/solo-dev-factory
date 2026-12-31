@@ -1,7 +1,7 @@
 # Keep testers' working files out of commits
 
 - **Slug:** tester-work-files
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-31)
 - **Risk:** medium (changes where testers write and how the tester write lock is switched on; a mistake could leave the lock on, or hide a report from Git)
 - **Direction:** not needed
 

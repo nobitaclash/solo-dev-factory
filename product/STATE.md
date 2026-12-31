@@ -10,4 +10,4 @@ acceptance_dir: tests/acceptance
 | project-paths | done | merged | medium | PR #7 | 2026-12-31 | None |
 | agents-pointer | done | merged | medium | PR #8 | 2026-12-31 | None |
 | project-rules | done | merged | medium | PR #9 | 2026-12-31 | None |
-| tester-work-files | spec | awaiting approval | medium | feature/tester-work-files | 2026-12-31 | User approves, changes or drops the spec |
+| tester-work-files | build | in progress | medium | feature/tester-work-files | 2026-12-31 | /build: write and lock acceptance tests |
