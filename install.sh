@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install solo-dev-factory into a project's .claude/ folder, or remove it again.
 #
-#   ./install.sh <path-to-your-repo> [--pack web|none]
+#   ./install.sh [--dry-run] <path-to-your-repo> [--pack web|none]
 #   ./install.sh --uninstall [--dry-run] <path-to-your-repo>
 #
 # Install copies the core skills, agents and hooks, plus one pack (default: web), and merges
@@ -14,7 +14,8 @@
 # --uninstall removes exactly what that manifest lists: the installed files (a file you changed
 # since installing is kept and named), the settings entries the installer added, folders left
 # empty, and the manifest. Nothing else is touched.
-# --dry-run (with --uninstall) prints what would be removed and kept, and changes nothing.
+# --dry-run prints what the install would add, replace and merge (with --uninstall: what would be
+# removed and kept), and changes nothing. Use it before installing into a project that already has a .claude/ folder.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,10 +26,10 @@ uninstall=0
 dry_run=0
 
 usage() {
-  echo "Usage: ./install.sh <path-to-your-repo> [--pack web|none]"
+  echo "Usage: ./install.sh [--dry-run] <path-to-your-repo> [--pack web|none]"
   echo "       ./install.sh --uninstall [--dry-run] <path-to-your-repo>"
   echo "  --uninstall  remove what the installer recorded in .claude/solo-dev-factory.manifest.json"
-  echo "  --dry-run    with --uninstall: print what would be removed and kept, change nothing"
+  echo "  --dry-run    print what an install (or, with --uninstall, a removal) would do; change nothing"
 }
 
 while [ $# -gt 0 ]; do
@@ -37,17 +38,12 @@ while [ $# -gt 0 ]; do
     --pack=*) pack="${1#--pack=}"; pack_given=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     --dry-run) dry_run=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) target="$1"; shift ;;
   esac
 done
 
 if [ -z "$target" ] || [ ! -d "$target" ]; then
-  usage >&2
-  exit 1
-fi
-if [ "$dry_run" = 1 ] && [ "$uninstall" = 0 ]; then
-  echo "--dry-run only works together with --uninstall." >&2
   usage >&2
   exit 1
 fi
@@ -263,6 +259,63 @@ PY
 fi
 
 dest="$target/.claude"
+
+if [ "$dry_run" = 1 ]; then
+  # Preview of an install: compare what would be copied with what is there, and write nothing.
+  python3 - "$here" "$dest" "$pack" <<'PY'
+import json, os, sys
+
+here, dest, pack = sys.argv[1:4]
+layers = [os.path.join(here, "core")] + ([os.path.join(here, "packs", pack)] if pack != "none" else [])
+planned = {}  # path below .claude -> source file; a pack file wins over a core file, as in a real install
+for layer in layers:
+    for part in ("skills", "agents", "hooks"):
+        for folder, _, names in os.walk(os.path.join(layer, part)):
+            for name in names:
+                src = os.path.join(folder, name)
+                planned[os.path.relpath(src, layer)] = src
+planned["SOLO-DEV-FACTORY.md"] = os.path.join(here, "core", "SOLO-DEV-FACTORY.md")
+if pack != "none":
+    planned["SOLO-DEV-FACTORY-%s.md" % pack] = os.path.join(here, "packs", pack, "PACK.md")
+
+def same(a, b):
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        return fa.read() == fb.read()
+
+new, replaced, unchanged = [], [], []
+for rel in sorted(planned):
+    there = os.path.join(dest, rel)
+    if not os.path.exists(there):
+        new.append(rel)
+    elif same(planned[rel], there):
+        unchanged.append(rel)
+    else:
+        replaced.append(rel)
+
+print("Dry run: nothing was changed. Installing core + pack: %s into %s would:" % (pack, dest))
+print("  add %d files" % len(new))
+for rel in new:
+    print("    + %s" % rel)
+print("  replace %d files that differ from this version (your edits to them would be lost)" % len(replaced))
+for rel in replaced:
+    print("    ! %s" % rel)
+print("  leave %d files that are already identical" % len(unchanged))
+
+settings = os.path.join(dest, "settings.json")
+if not os.path.exists(settings):
+    print("  create settings.json with the deny rules and hooks")
+else:
+    try:
+        with open(settings, encoding="utf-8") as fh:
+            json.load(fh)
+        print("  merge deny rules and hooks into your existing settings.json (your own entries are kept)")
+    except ValueError:
+        print("  STOP at settings.json: it is not valid JSON, fix it before installing")
+print("  write the manifest solo-dev-factory.manifest.json, which --uninstall reads")
+PY
+  exit $?
+fi
+
 mkdir -p "$dest/skills" "$dest/agents" "$dest/hooks"
 
 copy_layer() {

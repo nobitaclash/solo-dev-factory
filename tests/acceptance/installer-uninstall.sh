@@ -466,14 +466,7 @@ expect_usage
 [ ! -e "$missing" ] || problem "the missing target $missing was created"
 finish "AC-10: --uninstall with a target that does not exist fails with a usage message"
 
-repo="$(new_repo ac10-dry-run-only)"
-before="$(snapshot "$repo")"
-run "$install" --dry-run "$repo"
-expect_exit_nonzero "--dry-run without --uninstall"
-expect_usage
-expect_unchanged "$repo" "$before"
-[ ! -e "$repo/.claude" ] || problem "something was installed into the target"
-finish "AC-10: --dry-run without --uninstall fails with a usage message and installs nothing"
+# The former case "--dry-run without --uninstall fails" was replaced by the install-preview spec (tests/acceptance/install-preview.sh).
 
 echo
 total=$((passed + failed))
