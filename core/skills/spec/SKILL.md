@@ -10,12 +10,13 @@ disable-model-invocation: true
 The user's idea: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
+Run `.claude/hooks/project-settings.sh` to get `specs_dir`, the folder for specs (default `product/specs`). If it exits non-zero, stop and show its message.
 
 ## What to do
 
-1. **Understand the context.** Read AGENTS.md, CLAUDE.md, the product docs, existing specs in `product/specs/`, and the related code. If the idea duplicates or contradicts an earlier spec, say so immediately.
+1. **Understand the context.** Read AGENTS.md, CLAUDE.md, the product docs, existing specs in `<specs_dir>/`, and the related code. If the idea duplicates or contradicts an earlier spec, say so immediately.
 2. **Ask what only the user knows**, in one round, five questions at most, each with options to pick from. Do not ask what the code or docs already answer. If the idea is clear enough, ask nothing.
-3. **Write the spec** to `product/specs/<slug>.md` using [template.md](template.md). Slug: lowercase, hyphenated, two to four words.
+3. **Write the spec** to `<specs_dir>/<slug>.md` using [template.md](template.md). Slug: lowercase, hyphenated, two to four words.
 4. **Check it before asking for approval:**
    - Every acceptance scenario can be checked by a machine or by eye. No vague words ("fast", "nice", "easy").
    - There are scenarios for the failure path and for edge data, not only the happy path.
