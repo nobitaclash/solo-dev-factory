@@ -3,19 +3,23 @@
   "files": [
     {
       "path": "SOLO-DEV-FACTORY.md",
-      "sha256": "169717804eb2504fe062bd36db5b230da9084c1d9d4b37caff8ab06114e750df"
+      "sha256": "3735ba09428b8ddc098e084e879464c0a29b309a389be920bca127b3bcb865e3"
     },
     {
       "path": "agents/acceptance-test-writer.md",
-      "sha256": "0412b875f5ed14f909ac2e77f4b679e294e72bdac39d0a694606b12b5c36c2e0"
+      "sha256": "d90f05a790debbe398205fedae4707678a4cd267a33007a599d6f62787f85a89"
     },
     {
       "path": "agents/feature-builder.md",
-      "sha256": "84b7ce1077e7f05f84a38e48ac68ea6284adfdaac038e8ae431efb1beb870c91"
+      "sha256": "92ac9e2ca4da404869e3508f80d95fd6c245eaefc627f9fe1d634378b1a02657"
     },
     {
       "path": "hooks/block-main-push.sh",
       "sha256": "7dbe254b4d900ffb69b197301fdf40ff6d814be1cf75f33dad6bdcb72c0478c2"
+    },
+    {
+      "path": "hooks/project-rules.sh",
+      "sha256": "dc0d5f68cc8448051b7cb95a2806e82bc92d45d712c1730c1a2a8c0ed3446067"
     },
     {
       "path": "hooks/project-settings.sh",
@@ -27,27 +31,27 @@
     },
     {
       "path": "hooks/resume-status.sh",
-      "sha256": "492c9f64beb7fa7e810df82e7ffb51669796d78f190762dda10728a5f7599f1e"
+      "sha256": "87fb0363ce4b0f0973fe9e98e1e37b3ae3091408c1563e1a107527fa944f8bcb"
     },
     {
       "path": "skills/build/SKILL.md",
-      "sha256": "b281072c0d956a7a5e5c5f8042fc99e53af3db42338c774eb62c26a1557552d5"
+      "sha256": "53602ccfebc903d2940856d0ffef09440b2dd3b55fa24218ee695fae928a69c9"
     },
     {
       "path": "skills/correct/SKILL.md",
-      "sha256": "2a27c33861a3e129d09faa4d8da76590720c94214330b236122d1409f44720b7"
+      "sha256": "bda039d09b4e536c1f724ce7d0678abc49b617176b729c498973e588343efa3b"
     },
     {
       "path": "skills/next-step/SKILL.md",
-      "sha256": "d33e7e2cfe2228dcb961060b1de844ea8e3976b21f7e6f49912bb85406f17551"
+      "sha256": "8a942d56f3718f145d22849a05663ad7e7f055c0b58c7bc521b69ebfdf1f66d9"
     },
     {
       "path": "skills/next-step/pipeline.md",
-      "sha256": "119cc5f97716d7d1753c8024c49ecb828e040fcd22d2d682415994ccfab66c57"
+      "sha256": "082b28a7bccef724729e60cbf093b998b66ef589defd2d08da4b406d39b9bb89"
     },
     {
       "path": "skills/spec/SKILL.md",
-      "sha256": "e8902bce0427c32727708cd3070d2c2c97f40f245bcc4701980bb364f161ff6c"
+      "sha256": "c8813696f768d3850db649f24e6dab26367bb436c2c86b32e368e37ff6feae74"
     },
     {
       "path": "skills/spec/template.md",
@@ -55,7 +59,7 @@
     },
     {
       "path": "skills/verify-setup/SKILL.md",
-      "sha256": "8f40e02308d5be2040897666f69470cba4dc3c437385a64b2fda4ff0810afe8e"
+      "sha256": "bb4ce5bab427e72510d018b40b6bba37808a06182d5b0b6adf00636e2657f477"
     }
   ],
   "settings": {
