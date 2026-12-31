@@ -146,19 +146,28 @@ PY
     ;;
   tester-lock)
     hook tester-write-lock.sh file_path "src/app.tsx" 0
-    mkdir -p "$target/reports/quality-review"
-    printf 'round 01\n' > "$target/reports/quality-review/TESTING-LOCK"
-    echo "# reports/quality-review/TESTING-LOCK now exists: the lock is on" >> "$log"
+    run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/tester-lock.sh" on 1
+    expect "tester-lock.sh on 1 exits 0 and creates the marker and round-01/work/" "$([ "$?" = 0 ] && [ -f "$target/reports/quality-review/TESTING-LOCK" ] && [ -d "$target/reports/quality-review/round-01/work" ] && echo 0 || echo 1)"
+    run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/tester-lock.sh" status
+    expect "status says the lock is on for round-01" "$(grep -q 'lock is on for round-01 (' "$log" && echo 0 || echo 1)"
     hook tester-write-lock.sh file_path "src/app.tsx" 2
     expect "the refusal names the file and the marker" "$(grep -q 'Blocked: .*src/app.tsx.*reports/quality-review/TESTING-LOCK' "$log" && echo 0 || echo 1)"
     hook tester-write-lock.sh file_path "reports/other.md" 2
     hook tester-write-lock.sh file_path "reports/quality-review-notes/a.md" 2
     hook tester-write-lock.sh file_path "reports/quality-review/round-01/desktop-review.md" 0
     hook tester-write-lock.sh file_path "reports/quality-review/STATUS.md" 0
+    hook tester-write-lock.sh file_path "reports/quality-review/round-01/work/drive.mjs" 0
+    printf '# Desktop review\n' > "$target/reports/quality-review/round-01/desktop-review.md"
+    printf 'console.log(1);\n' > "$target/reports/quality-review/round-01/work/drive.mjs"
+    echo "\$ git status --porcelain --untracked-files=all -- reports" >> "$log"
+    git -C "$target" status --porcelain --untracked-files=all -- reports >> "$log" 2>&1
+    expect "git lists the report, and neither the working file nor the marker" "$(grep -q '^?? reports/quality-review/round-01/desktop-review.md' "$log" && ! grep -q -e '^?? .*work/' -e '^?? .*TESTING-LOCK' "$log" && echo 0 || echo 1)"
+    run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/tester-lock.sh" on 2
+    expect "a second on is refused and leaves the marker on round-01" "$([ "$?" = 1 ] && [ "$(cat "$target/reports/quality-review/TESTING-LOCK")" = "round-01" ] && echo 0 || echo 1)"
     run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/resume-status.sh"
     expect "the session-start hook says a tester write lock is active and names the marker" "$(grep -q 'tester write lock is active: reports/quality-review/TESTING-LOCK' "$log" && echo 0 || echo 1)"
-    rm "$target/reports/quality-review/TESTING-LOCK"
-    echo "# reports/quality-review/TESTING-LOCK removed: the lock is off" >> "$log"
+    run env CLAUDE_PROJECT_DIR="$target" "$target/.claude/hooks/tester-lock.sh" off
+    expect "tester-lock.sh off exits 0, removes the marker and keeps the working file" "$([ "$?" = 0 ] && [ ! -e "$target/reports/quality-review/TESTING-LOCK" ] && [ -f "$target/reports/quality-review/round-01/work/drive.mjs" ] && echo 0 || echo 1)"
     hook tester-write-lock.sh file_path "src/app.tsx" 0
     python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if sum("tester-write-lock.sh" in h.get("command","") and "Write" in g.get("matcher","") for g in s["hooks"]["PreToolUse"] for h in g["hooks"]) == 1 else 1)' "$target/.claude/settings.json"
     expect "the tester lock hook is registered for Edit/Write exactly once in the installed settings.json" "$?"
