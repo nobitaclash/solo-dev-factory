@@ -10,12 +10,13 @@ disable-model-invocation: true
 Spec to build: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
+Run `.claude/hooks/project-settings.sh` to get `specs_dir`, `direction_dir`, `acceptance_dir` and `check_command`. If it exits non-zero, stop and show its message.
 You coordinate: hand work to sub-agents, verify it yourself, and take no agent's self-report as proof.
 
 ## Entry conditions
 
-- `product/specs/<slug>.md` has `Status: Approved` and no open question that affects an acceptance scenario.
-- `product/direction/<slug>/CHOSEN.md` exists, or the spec says `Direction: not needed`.
+- `<specs_dir>/<slug>.md` has `Status: Approved` and no open question that affects an acceptance scenario.
+- `<direction_dir>/<slug>/CHOSEN.md` exists, or the spec says `Direction: not needed`.
 - If a condition is missing, stop and name the command to run first.
 
 ## A. Prepare
@@ -23,7 +24,7 @@ You coordinate: hand work to sub-agents, verify it yourself, and take no agent's
 - Work on branch `feature/<slug>`, synced with the latest main.
 - If `.claude/skills/verify-app/SKILL.md` exists, use it to launch and drive the app in step D. If not, tell the user `/verify-setup` should be run first, then carry on.
 - Run the existing build, lint, type check and tests and record the starting results. Mark pre-existing failures as pre-existing.
-- Find `acceptance_dir` in `product/STATE.md`. First time: pick the folder that fits how the project organizes tests and write it there.
+- First build in this project: pick the `acceptance_dir` that fits how the project organizes tests and write it in `product/STATE.md`.
 
 ## B. Write acceptance tests first, then lock them
 
@@ -57,6 +58,8 @@ Do this yourself after the builder reports done:
 1. `git diff <lock hash> -- <acceptance_dir>` is empty and `git status --porcelain -- <acceptance_dir>` is empty (a new untracked file is a change too),
    apart from test fixes you recorded in step C. This is what catches edits made through shell commands. Any unrecorded change is a failure: back to step C.
 2. Build, lint, type check, the full test suite. Compared with the starting results: no new failures.
+   When `check_command` is set, run it too, from the repo root, in addition to the acceptance tests, and report its real exit code.
+   A non-zero exit is a failure: no PR is opened while it fails.
 3. Drive the real app through every `AC-n` on the surface the user uses, and read the console and network output. For a web UI, do it at 1440x900 and 390x844.
 4. Read the diff: nothing outside the spec, no keys or secrets, no unneeded dependency.
 5. If the spec is high risk or changes a data structure: check that the previous version of the code still runs against the new data, and write down how to roll back.
@@ -67,7 +70,7 @@ On failure go back to step C. The same failure three times: stop, set `blocked` 
 
 - Delete `product/TEST-LOCK` and commit, so the lock does not travel into main or block the next feature's tests.
 - Push `feature/<slug>` and open a PR into main. The user merges.
-- PR description: link to the spec; a table of each `AC-n` with its test name and result; build, lint and test results; evidence (screenshots or output); risk level; rollback; what could not be checked.
+- PR description: link to the spec; a table of each `AC-n` with its test name and result; build, lint and test results; `check_command` and its exit code when set; evidence (screenshots or output); risk level; rollback; what could not be checked.
 - Update STATE.md: stage `build`, status `awaiting merge`, PR number.
 - Stop the dev servers, browsers and temporary worktrees you started.
 - Report to the user in a few lines and name the next command.

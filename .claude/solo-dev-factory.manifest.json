@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "SOLO-DEV-FACTORY.md",
-      "sha256": "6af8c496f5a9b0e8ae0fd9b9a70f8f501bd635d52fae991d464650b6017dfcb7"
+      "sha256": "169717804eb2504fe062bd36db5b230da9084c1d9d4b37caff8ab06114e750df"
     },
     {
       "path": "agents/acceptance-test-writer.md",
@@ -18,16 +18,20 @@
       "sha256": "7dbe254b4d900ffb69b197301fdf40ff6d814be1cf75f33dad6bdcb72c0478c2"
     },
     {
+      "path": "hooks/project-settings.sh",
+      "sha256": "6fd00f27a01d2b9b578c39656766bcea28bbef508a73efd12f22eca39b3c299f"
+    },
+    {
       "path": "hooks/protect-acceptance-tests.sh",
       "sha256": "33c8f39faa9f695666657f4e8dc0b9e4f0e55833021e87ab7f540f5c5a6b0751"
     },
     {
       "path": "hooks/resume-status.sh",
-      "sha256": "043ef10487abc88b878d6388f25ab09676e795278f8d2bbcfb8adb8e508e482f"
+      "sha256": "492c9f64beb7fa7e810df82e7ffb51669796d78f190762dda10728a5f7599f1e"
     },
     {
       "path": "skills/build/SKILL.md",
-      "sha256": "54cd84ed5be396a42ba187e93a2fd8cb5d3f9b2851d600040576693a3c91f2ce"
+      "sha256": "b281072c0d956a7a5e5c5f8042fc99e53af3db42338c774eb62c26a1557552d5"
     },
     {
       "path": "skills/correct/SKILL.md",
@@ -35,15 +39,15 @@
     },
     {
       "path": "skills/next-step/SKILL.md",
-      "sha256": "ea59c0cc8281a3aa3b3f6c80264befcf11a961510b705d1478475833112f6e59"
+      "sha256": "d33e7e2cfe2228dcb961060b1de844ea8e3976b21f7e6f49912bb85406f17551"
     },
     {
       "path": "skills/next-step/pipeline.md",
-      "sha256": "0a9b255c036d3eba4ac0f8162ebe804537b5fe1eb3dee509b6f825df7e869c7c"
+      "sha256": "119cc5f97716d7d1753c8024c49ecb828e040fcd22d2d682415994ccfab66c57"
     },
     {
       "path": "skills/spec/SKILL.md",
-      "sha256": "926df84c615f21dd36fffc41e40196dd3540b6ada2ae25deac8b69aee03dab15"
+      "sha256": "e8902bce0427c32727708cd3070d2c2c97f40f245bcc4701980bb364f161ff6c"
     },
     {
       "path": "skills/spec/template.md",
