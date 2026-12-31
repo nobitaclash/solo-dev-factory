@@ -1,7 +1,7 @@
 # Use a project's own folders and check command
 
 - **Slug:** project-paths
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-31)
 - **Risk:** medium (touches every core skill's wording and the state file format; a wrong path could make an agent write specs into the wrong folder)
 - **Direction:** not needed
 
