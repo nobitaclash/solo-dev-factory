@@ -70,6 +70,28 @@ Every install writes `.claude/solo-dev-factory.manifest.json` in your repo: the 
 3. For new features only: `/spec` → `/mockup` → `/build`. Existing features do not need specs written after the fact.
 4. Small fixes: just chat as usual. The hooks still apply.
 
+### Using a project's own folders
+
+By default specs go to `product/specs/`, chosen directions to `product/direction/` and acceptance tests to `tests/acceptance/`. A project that already has its own places says so in `product/STATE.md`, above the table, one setting per line, each optional:
+
+```
+acceptance_dir: test/e2e
+specs_dir: docs/plans
+direction_dir: docs/design
+check_command: scripts/check-all.sh
+```
+
+| Line | What it does | Default |
+|---|---|---|
+| `acceptance_dir` | The folder of the acceptance tests, locked during `/build` | `tests/acceptance` |
+| `specs_dir` | Where `/spec` writes specs and `/mockup` and `/build` read them | `product/specs` |
+| `direction_dir` | Where `/mockup` writes its options and `CHOSEN.md`, and `/build` reads them | `product/direction` |
+| `check_command` | The project's own check. `/build` runs it when verifying, in addition to the acceptance tests, and opens no PR while it fails; `/quality-loop` runs it after each fixing round | none |
+
+`.claude/hooks/project-settings.sh` prints the four resolved values; the skills read them from it, and the session-start output names the ones that differ from the defaults. A folder outside the repo, or a `specs_dir` or `direction_dir` equal to `acceptance_dir`, is refused: the script names the line and exits non-zero, and the skills stop.
+
+`product/STATE.md` and the lock markers stay where they are. The settings are written by hand, the kit's spec template and `<slug>.md` names are used inside the folder you choose, and specs that already exist are not moved when a setting changes.
+
 ## What a machine enforces
 
 The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ignore, so anything that can be a check should be a check.
@@ -81,7 +103,7 @@ The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ign
 | Nobody edits outside `reports/quality-review/` while testers run, so testers cannot edit source | `tester-write-lock.sh` *(web pack)*, active while `reports/quality-review/TESTING-LOCK` exists | File-editing tools, every agent. `/quality-loop` creates the marker before calling the testers and deletes it when they have returned |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | deny rules in `settings.json` | Every agent |
 | No reading or editing `.env` files | deny rules in `settings.json` | Every agent |
-| A new session knows the saved state, and any lock still on | `resume-status.sh` | Loaded at session start |
+| A new session knows the saved state, the project settings that differ from the defaults, and any lock still on | `resume-status.sh` | Loaded at session start |
 
 **Known limits.** The test lock and the tester lock cover the file tools, not shell commands: a tester can still change a file with `sed` or a redirect. The tester lock is a time window, not a check on who is writing: while its marker exists it stops every agent in the repo, and a marker left behind by an interrupted run keeps blocking edits until you delete it (the session-start output names it). All hooks are registered in `settings.json`, and that kind has been seen blocking real tool calls; a hook declared in an agent's own file did not fire in the one session where it was probed, so none is declared that way. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
 
@@ -93,7 +115,8 @@ If you prefer agents to push straight to main, remove the `block-main-push.sh` e
 core/         works for any kind of project
   skills/     spec, build, correct, next-step, verify-setup
   agents/     acceptance-test-writer, feature-builder
-  hooks/      block-main-push, protect-acceptance-tests, resume-status
+  hooks/      block-main-push, protect-acceptance-tests, resume-status,
+              project-settings (not a hook: prints a project's folders and check command)
   settings.json
 packs/web/    the stages that depend on the kind of product
   skills/     mockup, quality-loop
@@ -109,7 +132,7 @@ tests/acceptance/  locked acceptance tests, one script per spec
 
 A pack supplies the two stages the core leaves open:
 
-- **Direction** (stage 2): a skill that produces options for the user to choose from and writes `product/direction/<slug>/CHOSEN.md`.
+- **Direction** (stage 2): a skill that produces options for the user to choose from and writes `<direction_dir>/<slug>/CHOSEN.md` (default `product/direction`; the folder comes from `.claude/hooks/project-settings.sh`).
 - **Quality** (stage 4): a skill that tests the product the way its users experience it and opens fix PRs.
 
 Create `packs/<name>/` with `skills/`, `agents/`, optional `hooks/`, and a `PACK.md`. A pack that needs a hook registered or a deny rule ships its own `settings.json` in the same shape as `core/settings.json`; the installer merges it into the target's `settings.json` only when that pack is installed, and `--uninstall` removes it again. A game pack, for example, would replace mockups with a playable prototype and the responsive testers with play-testers. Pull requests welcome.
