@@ -10,10 +10,11 @@ disable-model-invocation: true
 Spec to mock up: `$ARGUMENTS`
 
 Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
+Run `.claude/hooks/project-settings.sh` to get `specs_dir` and `direction_dir`, the folders for specs and directions (defaults `product/specs`, `product/direction`). If it exits non-zero, stop and show its message.
 
 ## Entry conditions
 
-- `product/specs/<slug>.md` has `Status: Approved`. If not, stop and point the user to `/spec`.
+- `<specs_dir>/<slug>.md` has `Status: Approved`. If not, stop and point the user to `/spec`.
 - If the spec says `Direction: not needed`, stop and point to `/build <slug>`.
 
 ## What to do
@@ -25,13 +26,13 @@ Read `.claude/skills/next-step/pipeline.md` first (stages, STATE.md, rules).
 3. **The mockups must run** and be clickable through the main acceptance scenarios, on fake data.
    - The project already has a UI: build with its own components and design system, on a preview route or page, wired to no real data.
    - The project has nothing yet: one self-contained HTML file per option.
-   - Save them in `product/direction/<slug>/option-a/` and `option-b/`.
+   - Save them in `<direction_dir>/<slug>/option-a/` and `option-b/`.
 4. **Show every state** the spec mentions: empty, loading, error, success, long content.
 5. **Screenshot in a real browser** at 1440x900 and 390x844 for each option, saved in the same folder.
    Look at the screenshots yourself: fix broken layout, horizontal overflow or clipped text before showing the user.
 6. **Update `product/STATE.md`**: stage `direction`, status `awaiting choice`. Commit on `feature/<slug>` and push.
 7. **Let the user choose.** Send the screenshots of both, name the main difference, and ask: A, B, or a mix (what from which).
-   - Once chosen: write `product/direction/<slug>/CHOSEN.md` (option, date, adjustments the user asked for),
+   - Once chosen: write `<direction_dir>/<slug>/CHOSEN.md` (option, date, adjustments the user asked for),
      set STATE.md to `approved`, commit, and give the next command, `/build <slug>`.
    - If the choice changes an acceptance scenario: edit the spec and say which scenario changed.
 

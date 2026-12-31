@@ -15,7 +15,12 @@ You approve the spec, pick the direction, and merge. Source: https://github.com/
 
 Packs add the direction and quality stages. The web pack adds `/mockup <slug>` and `/quality-loop [rounds] [scope]`.
 
-State lives in `product/STATE.md`, specs in `product/specs/`, chosen directions in `product/direction/`.
+State lives in `product/STATE.md`; by default specs are in `product/specs/` and chosen directions in `product/direction/`.
+
+A project with its own folders sets them above the table in `product/STATE.md`, one per line, each optional:
+`acceptance_dir` (default `tests/acceptance`), `specs_dir` (default `product/specs`), `direction_dir` (default `product/direction`),
+and `check_command` (no default; `/build` and `/quality-loop` run it and stop while it fails).
+`.claude/hooks/project-settings.sh` prints the resolved values and refuses a folder outside the repo, or specs or directions sharing the acceptance test folder.
 
 ## What a machine enforces
 
@@ -27,6 +32,6 @@ Rules listed here are not repeated in the skills. `/correct` keeps a similar tab
 | Nobody edits acceptance tests while they are locked | `hooks/protect-acceptance-tests.sh`, active while `product/TEST-LOCK` exists | File-editing tools, every agent. Shell edits are caught by the `git diff` and `git status` checks against the lock commit in `/build` |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | `settings.json` deny rules | Every agent |
 | No reading or editing `.env` files | `settings.json` deny rules | Every agent |
-| A new session knows the saved state | `hooks/resume-status.sh` | Loads `product/STATE.md` at session start |
+| A new session knows the saved state | `hooks/resume-status.sh` | Loads `product/STATE.md` at session start, and names the project settings that differ from the defaults |
 
 The hooks need `bash` and `python3`.

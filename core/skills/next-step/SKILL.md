@@ -2,7 +2,7 @@
 name: next-step
 description: Read the project state and say what to do next, with the exact command to type. Use when the user asks "what now", "where are we", "continue", or opens a session without naming a task.
 argument-hint: "[slug, optional]"
-allowed-tools: Read, Glob, Grep, Bash(git status*), Bash(git branch*), Bash(git log*), Bash(gh api *)
+allowed-tools: Read, Glob, Grep, Bash(.claude/hooks/project-settings.sh), Bash(git status*), Bash(git branch*), Bash(git log*), Bash(gh api *)
 ---
 
 # Next step
@@ -13,6 +13,8 @@ This skill reads and answers. It edits nothing and runs no stage.
 
 1. Read [pipeline.md](pipeline.md) for the stages.
 2. Read `product/STATE.md`. If it does not exist: say the project has not started and suggest `/verify-setup`, then `/spec <idea>`.
+   The lines above its table are the project's settings. Run `.claude/hooks/project-settings.sh` for the folders that hold the specs and directions;
+   if it exits non-zero, report its message under **Blocked**.
 3. Compare it with reality, because STATE.md can be stale:
    - current branch, uncommitted changes, the last few commits;
    - open PRs for `feature/*` and `quality/*` branches (merged or not, checks green or red);

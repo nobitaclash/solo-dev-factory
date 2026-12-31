@@ -4,8 +4,8 @@ Four stages. The user starts each one; an agent never moves to the next stage on
 
 | Stage | Command | Input | Output | Who decides |
 |---|---|---|---|---|
-| 1. Spec | `/spec <idea>` | an idea | `product/specs/<slug>.md` | user approves |
-| 2. Direction | provided by the installed pack (web: `/mockup <slug>`) | approved spec | `product/direction/<slug>/` with `CHOSEN.md` | user picks |
+| 1. Spec | `/spec <idea>` | an idea | `<specs_dir>/<slug>.md` | user approves |
+| 2. Direction | provided by the installed pack (web: `/mockup <slug>`) | approved spec | `<direction_dir>/<slug>/` with `CHOSEN.md` | user picks |
 | 3. Build | `/build <slug>` | approved spec, chosen direction | branch `feature/<slug>` and a PR | checks decide, user merges |
 | 4. Quality | provided by the installed pack (web: `/quality-loop`) | merged or in-progress work | one fix PR per round | checks decide, user merges |
 
@@ -27,7 +27,17 @@ acceptance_dir: tests/acceptance
 
 - **Stage**: spec · direction · build · quality · done.
 - **Status**: in progress · awaiting approval · approved · awaiting choice · awaiting merge · blocked (reason in the last column).
-- `acceptance_dir` is the folder holding the locked acceptance tests. Default `tests/acceptance`; set it to match the project on the first `/build`.
+
+The lines above the table are the project's settings, one per line, each optional:
+
+- `acceptance_dir`: the folder holding the locked acceptance tests. Default `tests/acceptance`; set it to match the project on the first `/build`.
+- `specs_dir`: where `/spec` writes specs. Default `product/specs`.
+- `direction_dir`: where the direction stage writes its options and `CHOSEN.md`. Default `product/direction`.
+- `check_command`: the project's own check, for example `scripts/check-all.sh`. No default. When set, `/build` and the quality stage run it and stop on a non-zero exit.
+
+`.claude/hooks/project-settings.sh` prints the four resolved values; take them from it, not from reading the file. It refuses a folder outside the repo,
+and a `specs_dir` or `direction_dir` equal to `acceptance_dir`: it names the line and exits non-zero. Then stop and show its message; do not guess a folder.
+`product/STATE.md` and the lock markers stay where they are.
 
 ## Rules for every stage
 

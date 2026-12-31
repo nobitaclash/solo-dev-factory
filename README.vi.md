@@ -61,6 +61,28 @@ Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo
 3. Chỉ tính năng mới mới đi `/spec` → `/mockup` → `/build`; phần cũ không cần viết spec bù.
 4. Việc vặt: chat như bình thường, hook vẫn có hiệu lực.
 
+### Dùng thư mục riêng của dự án
+
+Mặc định spec nằm ở `product/specs/`, hướng đã chọn ở `product/direction/`, test nghiệm thu ở `tests/acceptance/`. Dự án đã có chỗ riêng thì ghi vào `product/STATE.md`, phía trên bảng, mỗi dòng một thiết lập, dòng nào cũng có thể bỏ:
+
+```
+acceptance_dir: test/e2e
+specs_dir: docs/plans
+direction_dir: docs/design
+check_command: scripts/check-all.sh
+```
+
+| Dòng | Tác dụng | Mặc định |
+|---|---|---|
+| `acceptance_dir` | Thư mục test nghiệm thu, bị khóa trong lúc `/build` | `tests/acceptance` |
+| `specs_dir` | Nơi `/spec` ghi spec, `/mockup` và `/build` đọc từ đó | `product/specs` |
+| `direction_dir` | Nơi `/mockup` ghi các phương án và `CHOSEN.md`, `/build` đọc từ đó | `product/direction` |
+| `check_command` | Lệnh kiểm tra riêng của dự án. `/build` chạy nó ở bước xác minh, bên cạnh test nghiệm thu, và không mở PR khi nó còn lỗi; `/quality-loop` chạy nó sau mỗi vòng sửa | không có |
+
+`.claude/hooks/project-settings.sh` in ra bốn giá trị đã xác định; các skill đọc từ script này, và đầu phiên mới sẽ nêu những thiết lập khác mặc định. Thư mục nằm ngoài repo, hoặc `specs_dir`, `direction_dir` trùng với `acceptance_dir`, bị từ chối: script nêu tên dòng sai, thoát với mã khác 0, và các skill dừng lại.
+
+`product/STATE.md` và các tệp khóa vẫn ở nguyên chỗ. Các dòng này do bạn tự ghi; mẫu spec và tên tệp `<slug>.md` của bộ công cụ vẫn được dùng trong thư mục bạn chọn; spec đã có không tự chuyển chỗ khi đổi thiết lập.
+
 ## Máy chặn những gì
 
 | Luật | Cái gì chặn |
@@ -68,7 +90,7 @@ Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo
 | Không push lên main/master, không force push | `block-main-push.sh` |
 | Không ai sửa được test nghiệm thu khi đang khóa | `protect-acceptance-tests.sh`, bật khi có tệp `product/TEST-LOCK` (chặn công cụ sửa tệp của mọi agent; lệnh shell do bước `git diff` và `git status` trong `/build` bắt) |
 | Khi tester đang chạy, không ai sửa được tệp ngoài `reports/quality-review/`, nên tester không sửa được source | `tester-write-lock.sh` (gói web), bật khi có tệp `reports/quality-review/TESTING-LOCK`; `/quality-loop` tạo tệp này trước khi gọi tester và xóa khi tester xong (chặn công cụ sửa tệp của mọi agent, không chặn lệnh shell) |
-| Phiên mới biết trạng thái đã lưu và khóa nào còn bật | `resume-status.sh` |
+| Phiên mới biết trạng thái đã lưu, thiết lập nào khác mặc định và khóa nào còn bật | `resume-status.sh` |
 | Không xóa đệ quy, `git reset --hard`, `git clean`, `sudo`; không đọc, sửa `.env` | luật cấm trong `settings.json` |
 
 Giới hạn đã biết: hai khóa trên chỉ chặn công cụ sửa tệp, không chặn lệnh shell. Khóa tester tính theo khoảng thời gian chứ không theo agent nào đang ghi; nếu một lượt chạy bị ngắt để sót tệp `reports/quality-review/TESTING-LOCK` thì mọi thao tác sửa tệp ngoài thư mục báo cáo vẫn bị chặn cho tới khi bạn xóa tệp đó (đầu phiên mới sẽ nhắc). Mọi hook đều được đăng ký trong `settings.json`; một gói có thể kèm `settings.json` riêng và script cài gộp nó giống phần lõi.

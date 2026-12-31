@@ -124,6 +124,63 @@ check "a test lock marker left behind: says the lock is active and that deleting
   "$(printf '%s' "$out" | grep -q 'acceptance test lock is active' && printf '%s' "$out" | grep -q 'deleting product/TEST-LOCK lifts the lock' && echo 0 || echo 1)"
 check "a test lock marker alone does not mention the tester lock" 0 "$(printf '%s' "$out" | grep -q 'TESTING-LOCK' && echo 1 || echo 0)"
 
+echo "project-settings.sh"
+proj="$work/settings"
+mkdir -p "$proj/product"
+settings_case() { # settings_case <description> <expected exit> <expected stdout, or a pattern for stderr when the exit is not 0>
+  local got status
+  got="$(CLAUDE_PROJECT_DIR="$proj" "$root/core/hooks/project-settings.sh" 2>"$work/settings-err")"; status=$?
+  check "settings: $1 (exit code)" "$2" "$status"
+  if [ "$2" = 0 ]; then
+    check "settings: $1 (values)" 0 "$([ "$got" = "$3" ] && echo 0 || echo 1)"
+  else
+    check "settings: $1 (nothing on stdout, stderr names the setting and the reason)" 0 "$([ -z "$got" ] && grep -q -E -- "$3" "$work/settings-err" && echo 0 || echo 1)"
+  fi
+}
+defaults='acceptance_dir: tests/acceptance
+specs_dir: product/specs
+direction_dir: product/direction
+check_command:'
+settings_case "no STATE.md gives the defaults" 0 "$defaults"
+printf '# Product state\n\n| Slug | Stage |\n|---|---|\n| a | spec |\n' > "$proj/product/STATE.md"
+settings_case "no settings lines gives the defaults" 0 "$defaults"
+printf '# Product state\n\nacceptance_dir: e2e/ac\nspecs_dir:   docs/plans/  \ndirection_dir:\tdocs/design\ncheck_command:  scripts/check-all.sh --js-only \n\n| Slug | Stage |\n' > "$proj/product/STATE.md"
+values='acceptance_dir: e2e/ac
+specs_dir: docs/plans
+direction_dir: docs/design
+check_command: scripts/check-all.sh --js-only'
+settings_case "values are trimmed, a trailing slash is dropped, the command keeps its arguments" 0 "$values"
+printf '# Product state\r\n\r\nacceptance_dir: e2e/ac\r\nspecs_dir: docs/plans/\r\ndirection_dir: docs/design\r\ncheck_command: scripts/check-all.sh --js-only\r\n\r\n| Slug | Stage |\r\n' > "$proj/product/STATE.md"
+settings_case "Windows line endings" 0 "$values"
+printf '# Product state\n\ncheck_command: make check\n\n| Slug | Stage |\n|---|---|\n| specs_dir: wrong/place | spec |\ndirection_dir: wrong/place | spec |\n\nspecs_dir: below/table\n' > "$proj/product/STATE.md"
+settings_case "lines in and below the table are ignored" 0 "$(printf '%s\n' "$defaults" | sed 's/^check_command:$/check_command: make check/')"
+refuse_case() { # refuse_case <settings line> <pattern for stderr> [second settings line]
+  printf '# Product state\n\n%s\n%s\n\n| Slug | Stage |\n' "$1" "${3:-}" > "$proj/product/STATE.md"
+  settings_case "$1 ${3:-}is refused" 1 "$2"
+}
+refuse_case "specs_dir: ../elsewhere" "specs_dir: \.\./elsewhere.*inside the repo"
+refuse_case "specs_dir: /etc" "specs_dir: /etc.*inside the repo"
+refuse_case "direction_dir: docs/../../out" "direction_dir.*inside the repo"
+refuse_case "acceptance_dir: /abs" "acceptance_dir.*inside the repo"
+refuse_case "specs_dir: tests/acceptance" "specs_dir.*acceptance tests cannot share a folder"
+refuse_case "direction_dir: ./tests/acceptance/" "direction_dir.*acceptance tests cannot share a folder"
+refuse_case "specs_dir: e2e/ac" "specs_dir.*acceptance tests cannot share a folder" "acceptance_dir: e2e/ac"
+ln -s "$work" "$proj/way-out"
+refuse_case "specs_dir: way-out/plans" "specs_dir.*inside the repo"
+
+echo "resume-status.sh project settings"
+printf '# Product state\n\n| Slug | Stage |\n|---|---|\n| a | spec |\n' > "$proj/product/STATE.md"
+out="$(CLAUDE_PROJECT_DIR="$proj" "$root/core/hooks/resume-status.sh")"
+check "no settings lines: no settings are named" 0 "$(printf '%s' "$out" | grep -q -e 'specs_dir' -e 'direction_dir' -e 'check_command' -e 'acceptance_dir' && echo 1 || echo 0)"
+{ printf '# Product state\n\n'; for n in $(seq 1 45); do printf -- '- note %s\n' "$n"; done; printf '\nspecs_dir: docs/plans\n\n| Slug | Stage |\n'; } > "$proj/product/STATE.md"
+out="$(CLAUDE_PROJECT_DIR="$proj" "$root/core/hooks/resume-status.sh")"
+check "a setting below line 40 but above the table is shown" 0 "$(printf '%s' "$out" | grep -q -x 'specs_dir: docs/plans' && echo 0 || echo 1)"
+check "settings left at their defaults are not shown" 0 "$(printf '%s' "$out" | grep -q -e 'direction_dir' -e 'check_command' -e 'acceptance_dir' && echo 1 || echo 0)"
+printf '# Product state\n\nspecs_dir: ../elsewhere\n' > "$proj/product/STATE.md"
+out="$(CLAUDE_PROJECT_DIR="$proj" "$root/core/hooks/resume-status.sh")"; status=$?
+check "invalid settings: the hook still exits 0" 0 "$status"
+check "invalid settings: the refusal is shown" 0 "$(printf '%s' "$out" | grep -q 'specs_dir: \.\./elsewhere is refused' && echo 0 || echo 1)"
+
 echo "install.sh"
 app="$work/app"
 mkdir -p "$app/.claude"
@@ -151,7 +208,7 @@ for path in ["skills/spec/SKILL.md", "skills/build/SKILL.md", "skills/mockup/SKI
              "skills/quality-loop/rounds.md", "agents/feature-builder.md", "agents/functional-qa.md",
              "hooks/tester-write-lock.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
     assert os.path.exists(os.path.join(app, ".claude", path)), "missing " + path
-for hook in ["block-main-push.sh", "tester-write-lock.sh"]:
+for hook in ["block-main-push.sh", "tester-write-lock.sh", "project-settings.sh"]:
     assert os.access(os.path.join(app, ".claude", "hooks", hook), os.X_OK), "hook not executable: " + hook
 PY
 check "settings merged, files in place" 0 "$?"
