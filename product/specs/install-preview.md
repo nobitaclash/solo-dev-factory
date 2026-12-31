@@ -1,7 +1,7 @@
 # Preview an install before it changes anything
 
 - **Slug:** install-preview
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-31)
 - **Risk:** medium (changes one approved behavior of the installer; a preview that writes anything would be the opposite of its purpose)
 - **Direction:** not needed
 

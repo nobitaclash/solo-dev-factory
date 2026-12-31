@@ -6,4 +6,4 @@ acceptance_dir: tests/acceptance
 |---|---|---|---|---|---|---|
 | installer-uninstall | done | merged | high | PR #2 | 2026-12-30 | None. Follow-up fix to the test lock merged as PR #3 |
 | tester-write-lock | done | merged | medium | PR #4 | 2026-12-30 | None |
-| install-preview | spec | awaiting approval | medium | feature/install-preview | 2026-12-31 | User approves, changes or drops the spec |
+| install-preview | build | in progress | medium | feature/install-preview | 2026-12-31 | /build: write and lock acceptance tests |
