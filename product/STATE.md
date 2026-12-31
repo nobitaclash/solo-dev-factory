@@ -10,4 +10,4 @@ acceptance_dir: tests/acceptance
 | project-paths | done | merged | medium | PR #7 | 2026-12-31 | None |
 | agents-pointer | done | merged | medium | PR #8 | 2026-12-31 | None |
 | project-rules | done | merged | medium | PR #9 | 2026-12-31 | None |
-| tester-work-files | build | in progress | medium | feature/tester-work-files | 2026-12-31 | /build: write and lock acceptance tests |
+| tester-work-files | build | in progress | medium | feature/tester-work-files | 2026-12-31 | /build: implement against locked tests · test lock: 28f999e |
