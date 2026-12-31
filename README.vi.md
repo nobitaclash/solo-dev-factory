@@ -34,7 +34,9 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 
 Script chép skill, agent, hook vào `.claude/` của repo và gộp luật cấm cùng hook vào `.claude/settings.json` sẵn có, không xóa gì của bạn. Chạy lại để cập nhật.
 
-Tùy chọn: `--pack web` (mặc định) hoặc `--pack none` để chỉ cài phần lõi. `--dry-run` in ra việc cài sẽ thêm, ghi đè và gộp những gì mà không đổi gì; nên chạy trước với repo đã có sẵn thư mục `.claude/`.
+Nếu repo có tệp `AGENTS.md` ở thư mục gốc, script cài còn thêm một khối ngắn vào cuối tệp, nằm giữa hai dòng chú thích đánh dấu `solo-dev-factory`. Khối này cho các agent đọc `AGENTS.md` biết pipeline là gì, trạng thái nằm ở đâu và cần mở tệp skill nào cho từng việc (khối viết bằng tiếng Anh). Mọi thứ ngoài hai dòng đánh dấu được giữ nguyên từng byte; chạy lại script cài thì khối được thay ngay tại chỗ nó đang đứng, nên hãy viết nội dung của bạn ở ngoài hai dòng đánh dấu. Repo không có `AGENTS.md` thì script không tạo; `AGENTS.md` là symlink hoặc có dòng đánh dấu bị hỏng thì được để nguyên, và kết quả in ra nói rõ điều đó.
+
+Tùy chọn: `--pack web` (mặc định) hoặc `--pack none` để chỉ cài phần lõi. `--dry-run` in ra việc cài sẽ thêm, ghi đè và gộp những gì, kể cả điều sẽ xảy ra với khối trong `AGENTS.md`, mà không đổi gì; nên chạy trước với repo đã có sẵn thư mục `.claude/`.
 
 Sau đó commit `.claude/`, mở Claude Code ở thư mục gốc repo và gõ `/verify-setup`.
 
@@ -45,9 +47,10 @@ Sau đó commit `.claude/`, mở Claude Code ở thư mục gốc repo và gõ `
 ./solo-dev-factory/install.sh --uninstall /duong/dan/toi/repo
 ```
 
-Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo của bạn: các tệp đã chép kèm checksum, cùng các luật cấm và hook nó đã thêm vào `settings.json` (chỉ những mục bạn chưa có sẵn). `--uninstall` gỡ đúng những gì manifest liệt kê, rồi các thư mục bị bỏ trống, rồi chính manifest, và in ra từng thứ đã gỡ.
+Mỗi lần cài, script ghi `.claude/solo-dev-factory.manifest.json` trong repo của bạn: các tệp đã chép kèm checksum, các luật cấm và hook nó đã thêm vào `settings.json` (chỉ những mục bạn chưa có sẵn), và khối nó đã ghi vào `AGENTS.md` nếu có. `--uninstall` gỡ đúng những gì manifest liệt kê, rồi các thư mục bị bỏ trống, rồi chính manifest, và in ra từng thứ đã gỡ.
 
 - Tệp bạn đã sửa sau khi cài được giữ lại và được nêu tên trong kết quả là đã sửa (modified).
+- Khối trong `AGENTS.md` được gỡ cùng dòng trống mà script cài đã thêm phía trước, nên tệp trở lại đúng như trước khi cài. Nếu bạn đã sửa nội dung giữa hai dòng đánh dấu thì khối được giữ lại và được nêu tên là đã thay đổi. Manifest ghi từ trước khi có tính năng này không ghi khối, khi đó `AGENTS.md` được để nguyên; hãy xóa tay hai dòng đánh dấu và phần nằm giữa.
 - Skill, agent, hook và các mục settings của riêng bạn không bị đụng tới, kể cả luật cấm bạn có sẵn trùng với luật của bộ cài.
 - Những gì pipeline sinh ra trong lúc dùng vẫn ở lại: `product/`, `reports/`, skill `verify-app`, các dòng trong `CLAUDE.md`.
 - Không có manifest thì `--uninstall` dừng lại và không đổi gì.

@@ -297,6 +297,86 @@ fresh="$work/fresh"; mkdir -p "$fresh"
 "$root/install.sh" "$fresh" >/dev/null && "$root/install.sh" --uninstall "$fresh" >/dev/null
 check "a repo that had no .claude/ is left without one" 0 "$([ -d "$fresh" ] && [ ! -e "$fresh/.claude" ] && echo 0 || echo 1)"
 
+echo "install.sh pointer block in AGENTS.md"
+agents_case() { # agents_case <description> <python expression over a (AGENTS.md now), o (the original) and b (the block's line count)>
+  python3 - "$ptr/AGENTS.md" "$work/agents-original" "$2" <<'PY'
+import sys
+a, o = open(sys.argv[1], "rb").read(), open(sys.argv[2], "rb").read()
+b = a.count(b"\n", a.find(b"<!-- solo-dev-factory:begin -->")) if b"solo-dev-factory:begin" in a else 0
+sys.exit(0 if eval(sys.argv[3]) else 1)
+PY
+  check "pointer: $1" 0 "$?"
+}
+ptr="$work/pointer"; mkdir -p "$ptr"
+printf '# Rules\n\nRun the tests.\n' > "$ptr/AGENTS.md"
+cp "$ptr/AGENTS.md" "$work/agents-original"
+out="$("$root/install.sh" --dry-run "$ptr")"
+check "the preview says the block would be added" 0 "$(printf '%s' "$out" | grep -q 'add the pointer block.*AGENTS\.md' && echo 0 || echo 1)"
+agents_case "the preview writes nothing" 'a == o'
+"$root/install.sh" "$ptr" >/dev/null
+agents_case "install adds one block after the owner's text and a blank line" \
+  'a.startswith(o + b"\n<!-- solo-dev-factory:begin -->\n") and a.endswith(b"<!-- solo-dev-factory:end -->\n") and a.count(b"solo-dev-factory:begin") == 1'
+agents_case "the block names the state file, the core skills and the web pack skills, in at most 20 lines" \
+  'all(p in a for p in [b"product/STATE.md", b".claude/skills/spec/SKILL.md", b".claude/skills/next-step/SKILL.md", b".claude/skills/mockup/SKILL.md", b".claude/skills/quality-loop/SKILL.md"]) and b <= 20'
+check "the manifest records the block and the separator" 0 "$(python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["agents_md"]; assert len(e["sha256"]) == 64 and e["separator"] == "\n"' "$ptr/$manifest" 2>/dev/null && echo 0 || echo 1)"
+cp "$ptr/AGENTS.md" "$work/agents-installed"
+"$root/install.sh" "$ptr" >/dev/null
+check "a second install leaves AGENTS.md as it is" 0 "$(cmp -s "$work/agents-installed" "$ptr/AGENTS.md" && echo 0 || echo 1)"
+out="$("$root/install.sh" --dry-run "$ptr")"
+check "the preview says the block is already current" 0 "$(printf '%s' "$out" | grep -q 'AGENTS\.md.*already current' && echo 0 || echo 1)"
+# The owner moves the block above their own text and changes a line in it: reinstall replaces it in place.
+python3 - "$ptr/AGENTS.md" "$work/agents-original" <<'PY'
+import sys
+a, o = open(sys.argv[1], "rb").read(), open(sys.argv[2], "rb").read()
+block = a[len(o) + 1:]
+open(sys.argv[1], "wb").write(b"Intro.\n" + block.replace(b"pipeline\n", b"pipeline, edited\n") + b"Outro.\n")
+PY
+out="$("$root/install.sh" --dry-run "$ptr")"
+check "the preview says a changed block would be replaced" 0 "$(printf '%s' "$out" | grep -q 'replace the pointer block in AGENTS\.md' && echo 0 || echo 1)"
+"$root/install.sh" "$ptr" --pack none >/dev/null
+agents_case "a moved and edited block is replaced where it stands, once, with the text around it kept" \
+  'a.startswith(b"Intro.\n<!-- solo-dev-factory:begin -->\n") and a.endswith(b"<!-- solo-dev-factory:end -->\nOutro.\n") and a.count(b"solo-dev-factory:begin") == 1 and b"edited" not in a'
+agents_case "with --pack none the block has no web pack row" 'b"mockup" not in a and b"quality-loop" not in a and b".claude/skills/build/SKILL.md" in a'
+"$root/install.sh" --uninstall "$ptr" >/dev/null
+agents_case "uninstall takes a moved block out and keeps the text around it" 'a == b"Intro.\nOutro.\n"'
+
+cp "$work/agents-original" "$ptr/AGENTS.md"
+"$root/install.sh" "$ptr" >/dev/null && "$root/install.sh" --uninstall "$ptr" >/dev/null
+agents_case "uninstall restores AGENTS.md byte for byte" 'a == o'
+printf '# Rules\r\n\r\nRun the tests.' > "$ptr/AGENTS.md"   # Windows line endings, no line ending at the end
+cp "$ptr/AGENTS.md" "$work/agents-original"
+"$root/install.sh" "$ptr" >/dev/null
+agents_case "a CRLF file gets a CRLF separator and block" 'a.startswith(o + b"\r\n\r\n<!-- solo-dev-factory:begin -->\r\n") and a.count(b"\n") == a.count(b"\r\n")'
+"$root/install.sh" --uninstall "$ptr" >/dev/null
+agents_case "uninstall restores a CRLF file without a final line ending" 'a == o'
+
+"$root/install.sh" "$ptr" >/dev/null
+sed 's/^| Write a spec |/| Write a spec, my way |/' "$ptr/AGENTS.md" > "$work/agents-edited" && cp "$work/agents-edited" "$ptr/AGENTS.md"
+out="$("$root/install.sh" --uninstall --dry-run "$ptr")"
+check "uninstall preview: an edited block would be kept and is named" 0 "$(printf '%s' "$out" | grep -q 'would keep .*block in AGENTS\.md (changed since install)' && echo 0 || echo 1)"
+out="$("$root/install.sh" --uninstall "$ptr")"; status=$?
+check "uninstall with an edited block exits 0" 0 "$status"
+check "uninstall: an edited block is kept and named" 0 "$(printf '%s' "$out" | grep -q 'kept .*block in AGENTS\.md (changed since install)' && echo 0 || echo 1)"
+check "uninstall: the file with the edited block is not modified, the rest is removed" 0 "$(cmp -s "$work/agents-edited" "$ptr/AGENTS.md" && [ ! -e "$ptr/.claude" ] && echo 0 || echo 1)"
+
+# Broken markers (the block kept above has its end marker removed) and a symlink: AGENTS.md is left alone.
+grep -v 'solo-dev-factory:end' "$work/agents-edited" > "$ptr/AGENTS.md"; cp "$ptr/AGENTS.md" "$work/agents-broken"
+out="$("$root/install.sh" "$ptr")"; status=$?
+check "a begin marker without an end marker: install exits 0" 0 "$status"
+check "a begin marker without an end marker: the marker problem is named" 0 "$(printf '%s' "$out" | grep -q 'Skipped.*AGENTS\.md.*begin marker without an end marker' && echo 0 || echo 1)"
+check "a begin marker without an end marker: AGENTS.md is not modified, nothing is recorded" 0 "$(cmp -s "$work/agents-broken" "$ptr/AGENTS.md" && ! grep -q agents_md "$ptr/$manifest" && echo 0 || echo 1)"
+rm "$ptr/AGENTS.md" && ln -s "$work/agents-original" "$ptr/AGENTS.md"
+out="$("$root/install.sh" "$ptr")"
+check "a symlinked AGENTS.md is skipped and named" 0 "$(printf '%s' "$out" | grep -q 'Skipped.*AGENTS\.md.*symlink' && [ -L "$ptr/AGENTS.md" ] && ! grep -q solo-dev-factory "$work/agents-original" && echo 0 || echo 1)"
+
+none="$work/no-agents"; mkdir -p "$none"
+out="$("$root/install.sh" "$none")"
+check "without AGENTS.md: one line says the pointer was skipped" 0 "$([ "$(printf '%s\n' "$out" | grep -c 'Skipped.*there is no AGENTS\.md')" = 1 ] && echo 0 || echo 1)"
+check "without AGENTS.md: none is created and none is recorded" 0 "$([ ! -e "$none/AGENTS.md" ] && ! grep -q agents_md "$none/$manifest" && echo 0 || echo 1)"
+printf '# Written after the install\n' > "$none/AGENTS.md"
+out="$("$root/install.sh" --uninstall "$none")"
+check "a manifest without the entry: uninstall leaves AGENTS.md alone and does not mention it" 0 "$([ "$(cat "$none/AGENTS.md")" = "# Written after the install" ] && ! printf '%s' "$out" | grep -q AGENTS && echo 0 || echo 1)"
+
 echo "self-install"
 # This repo uses its own core. The copy under .claude/ must match core/, or agents here run stale skills.
 stale=0
