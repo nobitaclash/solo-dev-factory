@@ -29,7 +29,7 @@ if test -e "$root/product/TEST-LOCK"; then
 fi
 if test -e "$root/reports/quality-review/TESTING-LOCK"; then
   echo "A tester write lock is active: reports/quality-review/TESTING-LOCK exists, so file edits outside reports/quality-review/ are refused."
-  echo "The coordinator removes it when the testers have returned. If no testers are running (an interrupted run), deleting reports/quality-review/TESTING-LOCK lifts the lock."
+  echo "The coordinator removes it when the testers have returned. If no testers are running (an interrupted run), deleting reports/quality-review/TESTING-LOCK lifts the lock (with the web pack installed, .claude/hooks/tester-lock.sh off does the same)."
 fi
 if test -e "$quality"; then
   echo "An unfinished quality run exists (reports/quality-review/STATUS.md):"
