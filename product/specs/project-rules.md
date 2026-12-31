@@ -1,7 +1,7 @@
 # Follow a project's own rules and skills at each stage
 
 - **Slug:** project-rules
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-31)
 - **Risk:** medium (changes what every skill and sub-agent reads before acting; a wrong precedence rule could let the kit override a project's rule, or the reverse for a lock)
 - **Direction:** not needed
 
