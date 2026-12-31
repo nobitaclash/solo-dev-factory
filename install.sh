@@ -10,10 +10,12 @@
 # Safe to run again: files are overwritten with the current version, settings are merged without duplicates.
 # Every install records what it copied and what it added to settings.json in
 # .claude/solo-dev-factory.manifest.json.
+# When the repo has an AGENTS.md, install also adds one short block to the end of it, between two
+# marker comments, that points other agents at the skills. Without an AGENTS.md none is created.
 #
 # --uninstall removes exactly what that manifest lists: the installed files (a file you changed
-# since installing is kept and named), the settings entries the installer added, folders left
-# empty, and the manifest. Nothing else is touched.
+# since installing is kept and named), the settings entries the installer added, the block in
+# AGENTS.md (kept and named when you changed it), folders left empty, and the manifest. Nothing else is touched.
 # --dry-run prints what the install would add, replace and merge (with --uninstall: what would be
 # removed and kept), and changes nothing. Use it before installing into a project that already has a .claude/ folder.
 set -euo pipefail
@@ -38,7 +40,7 @@ while [ $# -gt 0 ]; do
     --pack=*) pack="${1#--pack=}"; pack_given=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     --dry-run) dry_run=1; shift ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) target="$1"; shift ;;
   esac
 done
@@ -63,16 +65,122 @@ done
 dest="$target/.claude"
 manifest_name="solo-dev-factory.manifest.json"
 
+# Python shared by install, its preview and uninstall: the pointer block in the target's AGENTS.md.
+# Everything works on bytes, so text outside the markers is never re-encoded or re-wrapped.
+agents_lib="$(cat <<'PY'
+import hashlib, os, re
+
+AGENTS_MARKER = re.compile(rb"<!--\s*solo-dev-factory:(begin|end)\s*-->", re.I)
+AGENTS_ROWS = [
+    ("What the pipeline is", "`.claude/SOLO-DEV-FACTORY.md`: a feature goes from spec to locked acceptance tests, build, verification and pull request"),
+    ("State of every feature", "`product/STATE.md` (created by the first `/spec`)"),
+    ("Find the next step", "`.claude/skills/next-step/SKILL.md`"),
+    ("Write a spec", "`.claude/skills/spec/SKILL.md`"),
+    ("Build an approved spec", "`.claude/skills/build/SKILL.md`"),
+    ("Set up verification of the running app", "`.claude/skills/verify-setup/SKILL.md`"),
+    ("Verify the running app", "`.claude/skills/verify-app/SKILL.md` (created by `/verify-setup`)"),
+    ("Turn a repeated agent mistake into a check", "`.claude/skills/correct/SKILL.md`"),
+]
+AGENTS_PACK_ROWS = {"web": [
+    ("Compare design directions as mockups (web pack)", "`.claude/skills/mockup/SKILL.md`"),
+    ("Run review and fix rounds on the app (web pack)", "`.claude/skills/quality-loop/SKILL.md`"),
+]}
+
+def agents_block(pack, nl):  # the block from begin to end marker, without the line ending after the end marker
+    lines = ["<!-- solo-dev-factory:begin -->",
+             "## solo-dev-factory pipeline",
+             "",
+             "For a job below, open the file named and follow it. The solo-dev-factory installer replaces this block on reinstall; write your own text outside the markers.",
+             "",
+             "| For | Read |",
+             "|---|---|"]
+    lines += ["| %s | %s |" % row for row in AGENTS_ROWS + AGENTS_PACK_ROWS.get(pack, [])]
+    lines.append("<!-- solo-dev-factory:end -->")
+    return nl.encode().join(line.encode("utf-8") for line in lines)
+
+def agents_sha(block):
+    return hashlib.sha256(block).hexdigest()
+
+def agents_read(path):
+    """Return (reason, lines, begin, end). reason says why AGENTS.md must be left alone, or is None;
+    begin and end are the line numbers of the two markers, or None when the file has no block."""
+    if os.path.islink(path):
+        return "AGENTS.md is a symlink, and only a regular file is edited", None, None, None
+    if not os.path.exists(path):
+        return "there is no AGENTS.md", None, None, None
+    if not os.path.isfile(path):
+        return "AGENTS.md is not a regular file", None, None, None
+    try:
+        with open(path, "rb") as fh:
+            lines = fh.read().splitlines(keepends=True)
+    except OSError as err:
+        return "AGENTS.md cannot be read (%s)" % err.strerror, None, None, None
+    found = [(i, m.group(1).lower()) for i, m in ((i, AGENTS_MARKER.fullmatch(l.strip())) for i, l in enumerate(lines)) if m]
+    begins = [i for i, kind in found if kind == b"begin"]
+    ends = [i for i, kind in found if kind == b"end"]
+    if not found:
+        return None, lines, None, None
+    if len(begins) > 1:
+        problem = "%d begin markers" % len(begins)
+    elif len(ends) > 1:
+        problem = "%d end markers" % len(ends)
+    elif not ends:
+        problem = "a begin marker without an end marker"
+    elif not begins:
+        problem = "an end marker without a begin marker"
+    elif ends[0] < begins[0]:
+        problem = "the end marker stands before the begin marker"
+    else:
+        return None, lines, begins[0], ends[0]
+    return "marker problem in AGENTS.md (%s); repair or delete the solo-dev-factory marker lines by hand" % problem, None, None, None
+
+def agents_newline(lines):
+    return "\r\n" if any(l.endswith(b"\r\n") for l in lines) else "\n"
+
+def agents_found(lines, begin, end):  # the block as it stands in the file, without its last line ending
+    return b"".join(lines[begin:end + 1]).rstrip(b"\r\n")
+
+def agents_plan(path, pack):
+    """Return (status, reason, new content, block, separator). status: skip, add, current or replace."""
+    reason, lines, begin, end = agents_read(path)
+    if reason:
+        return "skip", reason, None, None, None
+    nl = agents_newline(lines)
+    block = agents_block(pack, nl)
+    if begin is None:
+        data = b"".join(lines)
+        # One blank line before the block; a last line without a line ending is ended first.
+        sep = "" if not data or data.endswith((nl * 2).encode()) else nl if data.endswith(b"\n") else nl * 2
+        return "add", None, data + sep.encode() + block + nl.encode(), block, sep
+    found = agents_found(lines, begin, end)
+    if found == block:
+        return "current", None, None, block, None
+    tail = lines[end][len(lines[end].rstrip(b"\r\n")):]
+    return "replace", None, b"".join(lines[:begin]) + block + tail + b"".join(lines[end + 1:]), block, None
+
+def agents_without_block(lines, begin, end, sep):
+    """The file without the block. The separator the installer added goes too, when the block is
+    still the end of the file and the separator is still in front of it."""
+    before, after = b"".join(lines[:begin]), b"".join(lines[end + 1:])
+    blank = (agents_newline(lines) * 2).encode()
+    if sep and not after and before.endswith(blank):
+        before = before[:len(before) - len(sep)]
+    return before + after
+PY
+)"
+
 if [ "$uninstall" = 1 ]; then
   if [ ! -f "$dest/$manifest_name" ]; then
     echo "No manifest found at $dest/$manifest_name, so there is no record of what was installed. Nothing was changed." >&2
     echo "Re-run the installer (./install.sh $target) to create one, then uninstall again." >&2
     exit 1
   fi
-  python3 - "$dest" "$manifest_name" "$dry_run" <<'PY'
+  python3 - "$dest" "$manifest_name" "$dry_run" "$target/AGENTS.md" "$agents_lib" <<'PY'
 import hashlib, json, os, sys
 
 dest, manifest_name, dry = os.path.realpath(sys.argv[1]), sys.argv[2], sys.argv[3] == "1"
+agents_path = sys.argv[4]
+exec(sys.argv[5])  # the agents_* functions
 manifest_path = os.path.join(dest, manifest_name)
 settings_path = os.path.join(dest, "settings.json")
 
@@ -99,6 +207,9 @@ try:
     assert isinstance(files, list) and isinstance(rec_deny, list) and isinstance(rec_hooks, dict)
     assert all(isinstance(f, dict) and isinstance(f.get("path"), str) and isinstance(f.get("sha256"), str) for f in files)
     assert all(isinstance(groups, list) for groups in rec_hooks.values())
+    rec_agents = manifest.get("agents_md")  # optional: only an install that wrote the block records it
+    assert rec_agents is None or (isinstance(rec_agents, dict) and isinstance(rec_agents.get("sha256"), str)
+                                  and rec_agents.get("separator") in ("", "\n", "\n\n", "\r\n", "\r\n\r\n"))
 except (ValueError, KeyError, AttributeError, AssertionError):
     stop("The manifest %s is not a readable solo-dev-factory manifest." % manifest_path)
 
@@ -139,6 +250,22 @@ for entry in files:
         notes.append(("kept", "%s (modified since install)" % shown(rel)))
     else:
         remove_files.append(rel)
+
+# The block in AGENTS.md goes only when the manifest records one and its text is what was installed.
+agents_text = "the solo-dev-factory block in AGENTS.md"
+agents_content = None  # AGENTS.md without the block, when the block is to be removed
+if rec_agents is not None:
+    reason, lines, begin, end = agents_read(agents_path)
+    if reason and not os.path.lexists(agents_path):
+        notes.append(("gone", "%s (already removed: %s)" % (agents_text, reason)))
+    elif reason:
+        notes.append(("kept", "AGENTS.md as it is (%s)" % reason))
+    elif begin is None:
+        notes.append(("gone", "%s (already removed)" % agents_text))
+    elif agents_sha(agents_found(lines, begin, end)) != rec_agents["sha256"]:
+        notes.append(("kept", "%s (changed since install)" % agents_text))
+    else:
+        agents_content = agents_without_block(lines, begin, end, rec_agents["separator"])
 
 settings_lines, settings_changed = [], False
 if settings is not None:
@@ -216,6 +343,13 @@ def act(text, action):
 print("%s solo-dev-factory from %s" % ("Dry run: nothing is changed. Uninstalling" if dry else "Uninstalling", dest))
 for rel in remove_files:
     act(shown(rel), lambda rel=rel: os.remove(os.path.join(dest, *rel.split("/"))))
+
+def write_agents():
+    with open(agents_path, "wb") as fh:
+        fh.write(agents_content)
+
+if agents_content is not None:
+    act(agents_text, write_agents)
 for label, text in notes:
     print("  %-13s %s" % (keep if label == "kept" else "already gone", text))
 
@@ -262,10 +396,11 @@ dest="$target/.claude"
 
 if [ "$dry_run" = 1 ]; then
   # Preview of an install: compare what would be copied with what is there, and write nothing.
-  python3 - "$here" "$dest" "$pack" <<'PY'
+  python3 - "$here" "$dest" "$pack" "$target/AGENTS.md" "$agents_lib" <<'PY'
 import json, os, sys
 
-here, dest, pack = sys.argv[1:4]
+here, dest, pack, agents_path = sys.argv[1:5]
+exec(sys.argv[5])  # the agents_* functions
 layers = [os.path.join(here, "core")] + ([os.path.join(here, "packs", pack)] if pack != "none" else [])
 planned = {}  # path below .claude -> source file; a pack file wins over a core file, as in a real install
 for layer in layers:
@@ -311,6 +446,13 @@ else:
         print("  merge deny rules and hooks into your existing settings.json (your own entries are kept)")
     except ValueError:
         print("  STOP at settings.json: it is not valid JSON, fix it before installing")
+status, reason = agents_plan(agents_path, pack)[:2]
+print("  " + {
+    "skip": "skip the pointer block for AGENTS.md: %s" % reason,
+    "add": "add the pointer block to the end of your AGENTS.md (nothing else in it changes)",
+    "current": "leave the pointer block in AGENTS.md, which is already current",
+    "replace": "replace the pointer block in AGENTS.md with the current one (edits between its markers would be lost)",
+}[status])
 print("  write the manifest solo-dev-factory.manifest.json, which --uninstall reads")
 PY
   exit $?
@@ -335,10 +477,11 @@ if [ "$pack" != "none" ]; then
 fi
 chmod +x "$dest"/hooks/*.sh
 
-python3 - "$here" "$dest" "$pack" "$manifest_name" <<'PY'
+python3 - "$here" "$dest" "$pack" "$manifest_name" "$target/AGENTS.md" "$agents_lib" <<'PY'
 import hashlib, json, os, sys
 
-here, dest, pack, manifest_name = sys.argv[1:5]
+here, dest, pack, manifest_name, agents_path = sys.argv[1:6]
+exec(sys.argv[6])  # the agents_* functions
 # The settings to merge: the core's, then the pack's own settings.json when it ships one.
 source_paths = [os.path.join(here, "core", "settings.json")]
 if pack != "none" and os.path.exists(os.path.join(here, "packs", pack, "settings.json")):
@@ -370,11 +513,14 @@ if os.path.exists(manifest_path):
         added_deny = list(old_settings.get("deny", []))
         added_hooks = {event: list(groups) for event, groups in old_settings.get("hooks", {}).items()}
         file_created = old_settings.get("file_created") is True
+        agents = old.get("agents_md")
+        if not (isinstance(agents, dict) and isinstance(agents.get("sha256"), str) and isinstance(agents.get("separator"), str)):
+            agents = None
     except (ValueError, KeyError, TypeError, AttributeError):
         print("Warning: %s was not readable and is replaced by a fresh one." % manifest_path, file=sys.stderr)
         old = {}
 if not old:
-    files, added_deny, added_hooks, file_created = {}, [], {}, False
+    files, added_deny, added_hooks, file_created, agents = {}, [], {}, False, None
 
 # The files this run copied: the same layers copy_layer walked, plus the guide files.
 layers = [os.path.join(here, "core")] + ([os.path.join(here, "packs", pack)] if pack != "none" else [])
@@ -387,11 +533,14 @@ for rel in copied:
     files[rel] = sha256(os.path.join(dest, *rel.split("/")))
 
 def write_manifest():
-    write_json(manifest_path, {
+    data = {
         "version": 1,
         "files": [{"path": rel, "sha256": files[rel]} for rel in sorted(files)],
         "settings": {"file_created": file_created, "deny": added_deny, "hooks": added_hooks},
-    })
+    }
+    if agents is not None:  # optional entry: the block this installer wrote to AGENTS.md
+        data["agents_md"] = agents
+    write_json(manifest_path, data)
 
 write_manifest()  # the copied files are on record even if settings.json below turns out to be unreadable
 
@@ -431,6 +580,28 @@ for source in sources:
 
 write_manifest()
 write_json(dest_path, existing)
+
+# The pointer block in AGENTS.md. The manifest records it before the file is written, so a block
+# that was written is always on record. The separator is the blank line this installer put in
+# front of the block; a block that was already there keeps what an earlier install recorded.
+status, reason, content, block, sep = agents_plan(agents_path, pack)
+if status == "skip":
+    if not os.path.lexists(agents_path):
+        agents = None
+        write_manifest()
+    print("Skipped the pointer block for AGENTS.md: %s" % reason)
+else:
+    agents = {"sha256": agents_sha(block), "separator": sep if status == "add" else agents["separator"] if agents else ""}
+    write_manifest()
+    try:
+        if content is not None:
+            with open(agents_path, "wb") as fh:
+                fh.write(content)
+        print({"add": "Added the pointer block to the end of AGENTS.md",
+               "current": "The pointer block in AGENTS.md is already current",
+               "replace": "Replaced the pointer block in AGENTS.md with the current one"}[status])
+    except OSError as err:
+        print("Skipped the pointer block for AGENTS.md: the file could not be written (%s)" % err.strerror)
 PY
 
 echo "Installed solo-dev-factory (core + pack: $pack) into $dest"
