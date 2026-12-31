@@ -8,4 +8,5 @@ acceptance_dir: tests/acceptance
 | tester-write-lock | done | merged | medium | PR #4 | 2026-12-30 | None |
 | install-preview | done | merged | medium | PR #6 | 2026-12-31 | None |
 | project-paths | done | merged | medium | PR #7 | 2026-12-31 | None |
-| project-rules | build | awaiting merge | medium | feature/project-rules | 2026-12-31 | User reviews and merges the PR · tests were locked at 35228f9 |
+| agents-pointer | done | merged | medium | PR #8 | 2026-12-31 | None |
+| project-rules | done | merged | medium | PR #9 | 2026-12-31 | None |

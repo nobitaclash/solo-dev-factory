@@ -39,7 +39,9 @@ git clone https://github.com/nobitaclash/solo-dev-factory
 
 This copies the skills, agents and hooks into `/path/to/your/repo/.claude/` and merges the deny rules and hooks, the core's and the pack's, into your existing `.claude/settings.json` without removing anything of yours. Run it again to update.
 
-Options: `--pack web` (default) or `--pack none` for the core only. `--dry-run` prints what the install would add, replace and merge, and changes nothing; use it first on a repo that already has a `.claude/` folder.
+If your repo has an `AGENTS.md` at its root, the installer also adds one short block to the end of it, between two `solo-dev-factory` marker comments. The block tells agents that read `AGENTS.md` what the pipeline is, where its state lives and which skill file to open for each job. Everything outside the markers stays byte for byte as it was; running the installer again replaces the block where it stands, so write your own text outside the markers. A repo without `AGENTS.md` is not given one, and an `AGENTS.md` that is a symlink or has damaged markers is left alone; the output says so.
+
+Options: `--pack web` (default) or `--pack none` for the core only. `--dry-run` prints what the install would add, replace and merge, including what would happen to the block in `AGENTS.md`, and changes nothing; use it first on a repo that already has a `.claude/` folder.
 
 Then commit `.claude/`, open Claude Code at the root of your repo, and run:
 
@@ -54,9 +56,10 @@ Then commit `.claude/`, open Claude Code at the root of your repo, and run:
 ./solo-dev-factory/install.sh --uninstall /path/to/your/repo
 ```
 
-Every install writes `.claude/solo-dev-factory.manifest.json` in your repo: the files it copied, each with a checksum, and the deny rules and hooks it added to `settings.json` (only the ones you did not already have). `--uninstall` removes exactly what that manifest lists, then the folders left empty, then the manifest, and prints each thing it removed.
+Every install writes `.claude/solo-dev-factory.manifest.json` in your repo: the files it copied, each with a checksum, the deny rules and hooks it added to `settings.json` (only the ones you did not already have), and the block it wrote to `AGENTS.md`, if any. `--uninstall` removes exactly what that manifest lists, then the folders left empty, then the manifest, and prints each thing it removed.
 
 - A file you changed after installing is kept, and named in the output as modified.
+- The block in `AGENTS.md` is removed together with the blank line the installer put before it, which leaves the file as it was before the install. If you changed the text between the markers, the block is kept and named as changed. A manifest written before the block existed does not record one, and `AGENTS.md` is then left alone; delete the two marker lines and what is between them by hand.
 - Your own skills, agents, hooks and settings entries are not touched, including a deny rule you already had that happens to match one of ours.
 - What the pipeline generated while you used it stays: `product/`, `reports/`, the `verify-app` skill, rows in `CLAUDE.md`.
 - Without a manifest, `--uninstall` stops and changes nothing.
@@ -168,7 +171,7 @@ packs/web/    the stages that depend on the kind of product
   agents/     desktop-reviewer, mobile-reviewer, functional-qa, quality-fixer
   hooks/      tester-write-lock
   settings.json  the pack's own hook registration, merged like the core one
-install.sh    copies core + one pack into a repo's .claude/; --uninstall removes them again
+install.sh    copies core + one pack into a repo's .claude/ and adds a pointer block to its AGENTS.md, if it has one; --uninstall removes them again
 tests/run.sh  tests for the hooks and the installer
 tests/acceptance/  locked acceptance tests, one script per spec
 ```
