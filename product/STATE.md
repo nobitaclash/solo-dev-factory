@@ -8,3 +8,4 @@ acceptance_dir: tests/acceptance
 | tester-write-lock | done | merged | medium | PR #4 | 2026-12-30 | None |
 | install-preview | done | merged | medium | PR #6 | 2026-12-31 | None |
 | project-paths | done | merged | medium | PR #7 | 2026-12-31 | None |
+| project-rules | spec | awaiting approval | medium | feature/project-rules | 2026-12-31 | User approves, changes or drops the spec |
