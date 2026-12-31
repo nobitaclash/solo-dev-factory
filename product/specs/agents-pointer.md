@@ -1,7 +1,7 @@
 # Point other agents at the kit from AGENTS.md
 
 - **Slug:** agents-pointer
-- **Status:** Awaiting approval
+- **Status:** Approved (2026-12-31)
 - **Risk:** medium (the installer edits a file of the user's outside `.claude/`; a wrong edit or an incomplete removal would damage the project's own instructions)
 - **Direction:** not needed
 
