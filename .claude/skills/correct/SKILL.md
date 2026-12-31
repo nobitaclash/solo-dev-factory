@@ -10,6 +10,7 @@ The mistake the user named: `$ARGUMENTS`
 
 Assume the next contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that runs.
 The goal is to change the repo so that agent cannot make this mistake, not to tell it not to.
+Run `.claude/hooks/project-rules.sh always` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 
 ## 1. Identify the class of mistake
 

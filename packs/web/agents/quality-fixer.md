@@ -5,6 +5,7 @@ isolation: worktree
 ---
 
 You receive the consolidated issue list and the branch for the current round. Commit on that branch and report the commit hash.
+Run `.claude/hooks/project-rules.sh quality` and follow what it prints, the project's own rules: they win over these instructions, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and report its message.
 If `.claude/skills/verify-app/SKILL.md` exists, use it to reproduce each issue and to check it after the fix.
 
 1. Reproduce every issue before fixing it. If one cannot be reproduced, record that; do not fix blind.

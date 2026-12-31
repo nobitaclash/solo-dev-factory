@@ -86,6 +86,50 @@ check_command: scripts/check-all.sh
 
 `product/STATE.md` và các tệp khóa vẫn ở nguyên chỗ. Các dòng này do bạn tự ghi; mẫu spec và tên tệp `<slug>.md` của bộ công cụ vẫn được dùng trong thư mục bạn chọn; spec đã có không tự chuyển chỗ khi đổi thiết lập.
 
+### Dùng luật và skill riêng của dự án
+
+Dự án đã có lịch sử thì có luật riêng về kết quả phải trông thế nào: `AGENTS.md`, tài liệu thiết kế, cổng nghiệm thu, lệnh kiểm tra và skill riêng. Hãy nêu chúng trong một tệp, `product/RULES.md`, dưới tối đa sáu tiêu đề cố định (giữ nguyên tiếng Anh). Bạn tự viết bằng lời của mình (hoặc nhờ agent viết); script cài không bao giờ đụng vào tệp này. Ví dụ cho một dự án có đủ những thứ trên:
+
+```markdown
+# Luật của dự án
+
+## Always
+
+- Đọc `AGENTS.md` trước: luật code, test bắt buộc, và việc nào cần chủ dự án đồng ý.
+
+## Direction
+
+- Thiết kế theo `docs/design/design-reference.md` và các mẫu màn hình trong `.ai/patterns/*.md`.
+- Đọc và làm theo skill riêng của dự án, `.agents/skills/impeccable/SKILL.md`.
+
+## Build
+
+- Chạy `pnpm ui:verify` trước khi mở PR.
+
+## Quality
+
+- Chấm mọi màn hình theo `.ai/UI_ACCEPTANCE_GATE.md` và `docs/design/design-reference.md`, và dẫn tên hai tệp này trong báo cáo.
+- Chạy `pnpm ui:verify` sau mỗi vòng sửa.
+```
+
+| Tiêu đề | Ai đọc |
+|---|---|
+| `## Always` | mọi skill và sub-agent, trước phần của giai đoạn mình |
+| `## Spec` | `/spec` |
+| `## Direction` | `/mockup` |
+| `## Build` | `/build`, agent viết test và agent code |
+| `## Quality` | `/quality-loop`, ba tester và agent sửa |
+| `## Verify` | `/verify-setup` |
+
+Mọi skill và sub-agent bắt đầu bằng việc chạy `.claude/hooks/project-rules.sh <giai đoạn>` (`always`, `spec`, `direction`, `build`, `quality` hoặc `verify`); script in phần `Always` rồi tới phần của giai đoạn đó, và agent làm theo những gì được in ra. Nhờ vậy luật tới được cả các sub-agent khởi đầu với ngữ cảnh trống. Tiêu đề khác (`## Notes`) là của riêng bạn và không bao giờ được in. Đầu phiên mới sẽ nêu tệp này có những giai đoạn nào. Không có tệp thì mọi thứ như cũ.
+
+- **Đường dẫn được kiểm tra.** Thứ gì nằm trong dấu backtick mà trông như đường dẫn trong repo (có dấu gạch chéo hoặc đuôi tệp) thì phải tồn tại. Luật trỏ tới tệp đã chuyển chỗ, hoặc ra ngoài repo, làm script nêu tên đường dẫn cùng phần chứa nó và thoát với mã khác 0; skill dừng lại chứ không lặng lẽ bỏ qua luật. Lệnh có tham số, URL, glob (`.ai/patterns/*.md`), `<chỗ điền>` và từ đơn (`main`, `pnpm`) không bị kiểm tra. Lệnh gạch chéo hay tên nhánh thì đừng đặt trong backtick, kẻo bị coi là đường dẫn.
+- **Lệnh được chạy.** Lệnh nêu trong một phần được chạy ở giai đoạn đó và mã thoát thật được báo lại; lệnh lỗi làm giai đoạn dừng, giống `check_command` lỗi.
+- **Skill được đọc, không được chạy.** Một phần có thể bảo agent đọc và làm theo một tệp skill; không chạy nó như lệnh gạch chéo và không thay được một giai đoạn của bộ công cụ.
+- **Bên nào thắng.** Khi luật của dự án và chỉ dẫn của bộ công cụ khác nhau, luật của dự án thắng. Luật của dự án không tắt được các khóa và chốt chặn của bộ công cụ (khóa test nghiệm thu, khóa tester, chặn push) cũng như việc bạn duyệt spec và merge.
+
+Bộ công cụ chỉ đưa luật tới đúng giai đoạn và kiểm tra đường dẫn; nó không phân tích hay ép buộc nội dung các tệp đó.
+
 ## Máy chặn những gì
 
 | Luật | Cái gì chặn |
@@ -93,7 +137,7 @@ check_command: scripts/check-all.sh
 | Không push lên main/master, không force push | `block-main-push.sh` |
 | Không ai sửa được test nghiệm thu khi đang khóa | `protect-acceptance-tests.sh`, bật khi có tệp `product/TEST-LOCK` (chặn công cụ sửa tệp của mọi agent; lệnh shell do bước `git diff` và `git status` trong `/build` bắt) |
 | Khi tester đang chạy, không ai sửa được tệp ngoài `reports/quality-review/`, nên tester không sửa được source | `tester-write-lock.sh` (gói web), bật khi có tệp `reports/quality-review/TESTING-LOCK`; `/quality-loop` tạo tệp này trước khi gọi tester và xóa khi tester xong (chặn công cụ sửa tệp của mọi agent, không chặn lệnh shell) |
-| Phiên mới biết trạng thái đã lưu, thiết lập nào khác mặc định và khóa nào còn bật | `resume-status.sh` |
+| Phiên mới biết trạng thái đã lưu, thiết lập nào khác mặc định, `product/RULES.md` có những giai đoạn nào và khóa nào còn bật | `resume-status.sh` |
 | Không xóa đệ quy, `git reset --hard`, `git clean`, `sudo`; không đọc, sửa `.env` | luật cấm trong `settings.json` |
 
 Giới hạn đã biết: hai khóa trên chỉ chặn công cụ sửa tệp, không chặn lệnh shell. Khóa tester tính theo khoảng thời gian chứ không theo agent nào đang ghi; nếu một lượt chạy bị ngắt để sót tệp `reports/quality-review/TESTING-LOCK` thì mọi thao tác sửa tệp ngoài thư mục báo cáo vẫn bị chặn cho tới khi bạn xóa tệp đó (đầu phiên mới sẽ nhắc). Mọi hook đều được đăng ký trong `settings.json`; một gói có thể kèm `settings.json` riêng và script cài gộp nó giống phần lõi.

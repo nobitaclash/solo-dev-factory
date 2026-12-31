@@ -2,6 +2,7 @@
 # SessionStart hook: put the saved project state into the new session's context,
 # so the user does not have to say "read the state file and continue".
 # The project settings that differ from the defaults are shown too, as project-settings.sh resolves them.
+# When the project keeps its own rules in product/RULES.md, one line names the stages they cover.
 # A lock marker that is still in place is named too, with how to lift it, so one left behind by an interrupted run is no mystery.
 root="${CLAUDE_PROJECT_DIR:-.}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,5 +34,14 @@ fi
 if test -e "$quality"; then
   echo "An unfinished quality run exists (reports/quality-review/STATUS.md):"
   head -n 40 "$quality"
+fi
+if test -e "$root/product/RULES.md"; then
+  covered=""
+  for stage in Always Spec Direction Build Quality Verify; do
+    if tr -d '\r' < "$root/product/RULES.md" | grep -q -i -E "^##[[:space:]]*$stage[[:space:]#]*$"; then
+      covered="${covered:+$covered, }$stage"
+    fi
+  done
+  echo "Project rules: product/RULES.md covers ${covered:-none of the stages the kit knows}. Each skill reads its part with .claude/hooks/project-rules.sh <stage>."
 fi
 exit 0

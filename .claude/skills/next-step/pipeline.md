@@ -39,6 +39,28 @@ The lines above the table are the project's settings, one per line, each optiona
 and a `specs_dir` or `direction_dir` equal to `acceptance_dir`: it names the line and exits non-zero. Then stop and show its message; do not guess a folder.
 `product/STATE.md` and the lock markers stay where they are.
 
+## The project's own rules: `product/RULES.md`
+
+An optional file the project's owner writes; the kit never writes it. It says, per stage, which of the project's files and skill files
+to read and which commands to run. Where the project's rules and the kit's instructions disagree, the project's rules win.
+Exceptions a project rule cannot switch off: the kit's locks and guards (locked acceptance tests, tester write lock, push guard)
+and the user's approval of specs and merges.
+
+| Heading | Read by |
+|---|---|
+| `## Always` | every skill and sub-agent, before the section of its stage |
+| `## Spec` | `/spec` |
+| `## Direction` | the pack's direction stage (web: `/mockup`) |
+| `## Build` | `/build`, the test writer and the builder |
+| `## Quality` | the pack's quality stage (web: `/quality-loop`, its testers and its fixer) |
+| `## Verify` | `/verify-setup` |
+
+`.claude/hooks/project-rules.sh <stage>` prints `Always` and then the section of the stage (`always`, `spec`, `direction`, `build`, `quality`, `verify`);
+every skill and sub-agent starts by running it and follows what it prints. No file: it prints nothing. It checks each backticked path in those sections:
+one that does not exist, or lies outside the repo, is named and the exit is non-zero. Then stop and show its message; do not skip the rule.
+Commands a section lists are run at that stage and their real exit codes reported; a failing one stops the stage like a failing `check_command`.
+A skill file a section names is read and followed, not run as a slash command.
+
 ## Rules for every stage
 
 Anything a hook or `settings.json` already blocks is listed in `.claude/SOLO-DEV-FACTORY.md` and not repeated here. These are the judgment calls nothing enforces yet.

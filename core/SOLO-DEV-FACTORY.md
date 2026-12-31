@@ -22,6 +22,11 @@ A project with its own folders sets them above the table in `product/STATE.md`, 
 and `check_command` (no default; `/build` and `/quality-loop` run it and stop while it fails).
 `.claude/hooks/project-settings.sh` prints the resolved values and refuses a folder outside the repo, or specs or directions sharing the acceptance test folder.
 
+A project with its own rules and skills names them in `product/RULES.md`, under `## Always`, `## Spec`, `## Direction`, `## Build`, `## Quality`, `## Verify`:
+the files to read and the commands to run at that stage. Every skill and sub-agent starts with `.claude/hooks/project-rules.sh <stage>`, which prints
+`Always` plus its stage's section and refuses a backticked path that is missing or outside the repo. The project's rules win over the kit's instructions,
+except over the kit's locks and guards and the user's approval of specs and merges.
+
 ## What a machine enforces
 
 Rules listed here are not repeated in the skills. `/correct` keeps a similar table in this repo's `CLAUDE.md`.
@@ -32,6 +37,6 @@ Rules listed here are not repeated in the skills. `/correct` keeps a similar tab
 | Nobody edits acceptance tests while they are locked | `hooks/protect-acceptance-tests.sh`, active while `product/TEST-LOCK` exists | File-editing tools, every agent. Shell edits are caught by the `git diff` and `git status` checks against the lock commit in `/build` |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | `settings.json` deny rules | Every agent |
 | No reading or editing `.env` files | `settings.json` deny rules | Every agent |
-| A new session knows the saved state | `hooks/resume-status.sh` | Loads `product/STATE.md` at session start, and names the project settings that differ from the defaults |
+| A new session knows the saved state | `hooks/resume-status.sh` | Loads `product/STATE.md` at session start, and names the project settings that differ from the defaults and the stages `product/RULES.md` covers |
 
 The hooks need `bash` and `python3`.

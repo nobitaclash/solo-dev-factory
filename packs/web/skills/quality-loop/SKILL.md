@@ -26,6 +26,7 @@ You coordinate the sub-agents, hold the quality bar, and carry the work through.
 - If `.claude/skills/verify-app/SKILL.md` exists, use it to launch and drive the app. If not, read `.claude/skills/verify-setup/SKILL.md` and follow it first.
 - Run build, lint and tests and record pre-existing failures before changing anything.
 - Run `.claude/hooks/project-settings.sh` to get `check_command`. If it exits non-zero, stop and show its message.
+- Run `.claude/hooks/project-rules.sh quality` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 - If the running environment is connected to real data: do not test writes or deletes, and record a blocker.
 - Create the report folder described in [report-format.md](report-format.md).
 
@@ -51,6 +52,7 @@ update `ISSUE-TRACKER.md`, write `consolidated-report.md`. No valid P0-P2 issue 
 **D. Verify.** Check it yourself, not from the fixer's report: read the diff; run build, lint, type check and tests;
 drive each fixed issue again on desktop and mobile; regression-check related areas; read the console and network output.
 When `check_command` is set, run it after each fixing round and record its real exit code; a non-zero exit means the round is not done.
+Run the commands the project's rules list for this stage the same way: a failing one means the round is not done.
 Anything still broken goes back to step C within the same round (it does not count as a new round).
 
 **E. Integrate.** Commit, sync with the latest main, rerun the checks, push the branch, open or update the PR,

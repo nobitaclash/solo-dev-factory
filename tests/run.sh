@@ -181,6 +181,62 @@ out="$(CLAUDE_PROJECT_DIR="$proj" "$root/core/hooks/resume-status.sh")"; status=
 check "invalid settings: the hook still exits 0" 0 "$status"
 check "invalid settings: the refusal is shown" 0 "$(printf '%s' "$out" | grep -q 'specs_dir: \.\./elsewhere is refused' && echo 0 || echo 1)"
 
+echo "project-rules.sh"
+rp="$work/rules"
+mkdir -p "$rp/product" "$rp/docs"
+printf 'x\n' > "$rp/AGENTS.md"; printf 'x\n' > "$rp/docs/code-rules.md"
+rules_case() { # rules_case <description> <stage> <expected exit> <grep -E pattern: for stdout when the exit is 0, else for stderr; empty: no output>
+  local got status
+  got="$(CLAUDE_PROJECT_DIR="$rp" "$root/core/hooks/project-rules.sh" "$2" 2>"$work/rules-err")"; status=$?
+  check "rules: $1 (exit code)" "$3" "$status"
+  if [ "$3" != 0 ]; then
+    check "rules: $1 (nothing on stdout, stderr gives the reason)" 0 "$([ -z "$got" ] && grep -q -E -- "$4" "$work/rules-err" && echo 0 || echo 1)"
+  elif [ -z "$4" ]; then
+    check "rules: $1 (no output)" 0 "$([ -z "$got" ] && echo 0 || echo 1)"
+  else
+    check "rules: $1 (output)" 0 "$(printf '%s\n' "$got" | tr '\n' ' ' | grep -q -E -- "$4" && echo 0 || echo 1)"
+  fi
+  rules_out="$got"
+}
+rules_case "no product/RULES.md" build 0 ""
+rules_case "an unknown stage is refused even without the file" deploy 2 "always, spec, direction, build, quality, verify"
+printf '# Project rules\n\n## Always\n\n- Read `AGENTS.md`. Never commit on `main`; use `pnpm`.\n\n## Build\n\n- Follow `docs/code-rules.md` and run `pnpm ui:verify final <contract>`.\n- See `https://example.com/guide`, `.ai/patterns/*.md` and `feature/<slug>`.\n\n## Notes\n\n- private note with `docs/nowhere.md`\n\n## Quality\n\n- quality text\n' > "$rp/product/RULES.md"
+rules_case "build prints Always, then Build" build 0 "## Always.*AGENTS\.md.*## Build.*pnpm ui:verify final"
+check "rules: build prints neither Quality nor the unknown section Notes" 0 "$(printf '%s' "$rules_out" | grep -q -e 'quality text' -e 'private note' && echo 1 || echo 0)"
+rules_case "quality prints Always, then Quality" quality 0 "## Always.*## Quality.*quality text"
+check "rules: quality does not print Build" 0 "$(printf '%s' "$rules_out" | grep -q 'code-rules' && echo 1 || echo 0)"
+rules_case "a stage without a section prints Always" spec 0 "## Always.*AGENTS\.md"
+check "rules: a stage without a section prints Always only" 0 "$(printf '%s' "$rules_out" | grep -q -e 'code-rules' -e 'quality text' && echo 1 || echo 0)"
+rules_case "the stage always prints Always" always 0 "## Always.*AGENTS\.md"
+check "rules: the stage always prints Always only" 0 "$(printf '%s' "$rules_out" | grep -q -e 'code-rules' -e 'quality text' && echo 1 || echo 0)"
+rules_case "the stage name is not case-sensitive" BUILD 0 "## Build"
+rules_case "an unknown stage is refused" deploy 2 "always, spec, direction, build, quality, verify"
+printf '# Project rules\r\n\r\n## always\r\n\r\n- Read `AGENTS.md`.\r\n\r\n## BUILD\r\n\r\n- Follow `docs/code-rules.md`.\r\n' > "$rp/product/RULES.md"
+rules_case "headings in another case, Windows line endings" build 0 "AGENTS\.md.*## BUILD.*docs/code-rules\.md"
+check "rules: no carriage return is printed" 0 "$(printf '%s' "$rules_out" | grep -q "$(printf '\r')" && echo 1 || echo 0)"
+printf '## Always\n\n- Read `AGENTS.md`.\n\n## Build\n\n- Follow `docs/moved.md` and `gone.md`.\n' > "$rp/product/RULES.md"
+rules_case "a missing path is named with its section" build 1 "Build: docs/moved\.md does not exist"
+check "rules: every missing path is named" 0 "$(grep -q 'Build: gone\.md does not exist' "$work/rules-err" && echo 0 || echo 1)"
+rules_case "a missing path in another stage's section does not stop this stage" spec 0 "AGENTS\.md"
+outside_case() { # outside_case <path to name in the Always section>
+  printf '## Always\n\n- Read `%s` first.\n' "$1" > "$rp/product/RULES.md"
+  rules_case "$1 is refused" always 1 "Always: .* is refused: a path must be inside the repo"
+}
+printf 'x\n' > "$work/secrets.md"
+outside_case "../secrets.md"
+outside_case "/etc/passwd"
+outside_case "docs/../../secrets.md"
+ln -s "$work" "$rp/way-out"
+outside_case "way-out/secrets.md"
+
+echo "resume-status.sh project rules"
+out="$(CLAUDE_PROJECT_DIR="$project" "$root/core/hooks/resume-status.sh")"
+check "no product/RULES.md: nothing about rules" 0 "$(printf '%s' "$out" | grep -q -i 'rules' && echo 1 || echo 0)"
+printf '# Project rules\r\n\r\n## always\r\n\r\n- a\r\n\r\n## Notes\r\n\r\n- b\r\n\r\n## Quality\r\n\r\n- c\r\n' > "$rp/product/RULES.md"
+out="$(CLAUDE_PROJECT_DIR="$rp" "$root/core/hooks/resume-status.sh")"
+check "product/RULES.md: one line names the file and the stages it covers, and no other" 0 \
+  "$([ "$(printf '%s\n' "$out" | grep -c 'product/RULES.md')" = 1 ] && printf '%s\n' "$out" | grep -q 'product/RULES.md covers Always, Quality\.' && echo 0 || echo 1)"
+
 echo "install.sh"
 app="$work/app"
 mkdir -p "$app/.claude"
@@ -208,7 +264,7 @@ for path in ["skills/spec/SKILL.md", "skills/build/SKILL.md", "skills/mockup/SKI
              "skills/quality-loop/rounds.md", "agents/feature-builder.md", "agents/functional-qa.md",
              "hooks/tester-write-lock.sh", "SOLO-DEV-FACTORY.md", "SOLO-DEV-FACTORY-web.md"]:
     assert os.path.exists(os.path.join(app, ".claude", path)), "missing " + path
-for hook in ["block-main-push.sh", "tester-write-lock.sh", "project-settings.sh"]:
+for hook in ["block-main-push.sh", "tester-write-lock.sh", "project-settings.sh", "project-rules.sh"]:
     assert os.access(os.path.join(app, ".claude", "hooks", hook), os.X_OK), "hook not executable: " + hook
 PY
 check "settings merged, files in place" 0 "$?"

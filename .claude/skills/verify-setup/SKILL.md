@@ -11,6 +11,7 @@ Argument: `$ARGUMENTS`
 
 The result is `.claude/skills/verify-app/` in this repo. Its reader is another agent, reading it cold in the middle of a task, having never seen the app.
 Write for that reader: real commands, real paths, no placeholders.
+Run `.claude/hooks/project-rules.sh verify` and follow what it prints, the project's own rules: they win over this skill, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and show its message.
 
 If the argument is `update` and the skill exists: read it, rerun step 4, fix what no longer holds, and add new features to the map.
 

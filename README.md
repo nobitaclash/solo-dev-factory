@@ -95,6 +95,50 @@ check_command: scripts/check-all.sh
 
 `product/STATE.md` and the lock markers stay where they are. The settings are written by hand, the kit's spec template and `<slug>.md` names are used inside the folder you choose, and specs that already exist are not moved when a setting changes.
 
+### Using a project's own rules and skills
+
+A project with history has its own rules for what the output must look like: an `AGENTS.md`, a design reference, an acceptance gate, its own checks and skills. Name them in one file, `product/RULES.md`, under up to six fixed headings. You write it, in your own words (or ask an agent to); the installer never touches it. An example for a project that has all of the above:
+
+```markdown
+# Project rules
+
+## Always
+
+- Read `AGENTS.md` first: code rules, mandatory tests, and what needs the owner's consent.
+
+## Direction
+
+- Design from `docs/design/design-reference.md` and the screen patterns in `.ai/patterns/*.md`.
+- Read and follow the project's own skill, `.agents/skills/impeccable/SKILL.md`.
+
+## Build
+
+- Run `pnpm ui:verify` before opening the PR.
+
+## Quality
+
+- Judge every screen against `.ai/UI_ACCEPTANCE_GATE.md` and `docs/design/design-reference.md`, and cite them in the report.
+- Run `pnpm ui:verify` after each fixing round.
+```
+
+| Heading | Who reads it |
+|---|---|
+| `## Always` | every skill and sub-agent, before the section of its stage |
+| `## Spec` | `/spec` |
+| `## Direction` | `/mockup` |
+| `## Build` | `/build`, the test writer and the builder |
+| `## Quality` | `/quality-loop`, its three testers and its fixer |
+| `## Verify` | `/verify-setup` |
+
+Every skill and sub-agent starts by running `.claude/hooks/project-rules.sh <stage>` (`always`, `spec`, `direction`, `build`, `quality` or `verify`), which prints `Always` and then the section of that stage, and follows what it prints. So the rules also reach sub-agents that start with a fresh context. Any other heading (`## Notes`) is yours and is never printed. The session-start output names the stages the file covers. Without the file nothing changes.
+
+- **Paths are checked.** Anything in backticks that looks like a path in the repo (it has a slash or a file extension) must exist. A rule that points at a moved file, or outside the repo, makes the script name the path and its section and exit non-zero, and the skill stops instead of silently skipping the rule. Commands with arguments, URLs, globs (`.ai/patterns/*.md`), `<placeholders>` and single words (`main`, `pnpm`) are not checked. Write a slash command or a branch name without backticks, or it is taken for a path.
+- **Commands are run.** A command a section lists is run at that stage and its real exit code reported; a failing one stops the stage like a failing `check_command`.
+- **Skills are read, not run.** A section can tell the agent to read and follow a skill file; it cannot run it as a slash command or replace a stage of the kit.
+- **Who wins.** Where the project's rules and the kit's instructions disagree, the project's rules win. A project rule cannot switch off the kit's locks and guards (locked acceptance tests, tester write lock, push guard) or your approval of specs and merges.
+
+The kit delivers the rules to the right stage and checks the paths; it does not parse or enforce what the files say.
+
 ## What a machine enforces
 
 The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ignore, so anything that can be a check should be a check.
@@ -106,7 +150,7 @@ The idea, borrowed from Lauren Tan's pstack: an instruction costs nothing to ign
 | Nobody edits outside `reports/quality-review/` while testers run, so testers cannot edit source | `tester-write-lock.sh` *(web pack)*, active while `reports/quality-review/TESTING-LOCK` exists | File-editing tools, every agent. `/quality-loop` creates the marker before calling the testers and deletes it when they have returned |
 | No recursive delete, `git reset --hard`, `git clean`, `sudo` | deny rules in `settings.json` | Every agent |
 | No reading or editing `.env` files | deny rules in `settings.json` | Every agent |
-| A new session knows the saved state, the project settings that differ from the defaults, and any lock still on | `resume-status.sh` | Loaded at session start |
+| A new session knows the saved state, the project settings that differ from the defaults, the stages `product/RULES.md` covers, and any lock still on | `resume-status.sh` | Loaded at session start |
 
 **Known limits.** The test lock and the tester lock cover the file tools, not shell commands: a tester can still change a file with `sed` or a redirect. The tester lock is a time window, not a check on who is writing: while its marker exists it stops every agent in the repo, and a marker left behind by an interrupted run keeps blocking edits until you delete it (the session-start output names it). All hooks are registered in `settings.json`, and that kind has been seen blocking real tool calls; a hook declared in an agent's own file did not fire in the one session where it was probed, so none is declared that way. Deny rules are pattern matches, not a sandbox. Give agents test keys and a test database; no prompt or hook is a substitute for that.
 
@@ -119,7 +163,8 @@ core/         works for any kind of project
   skills/     spec, build, correct, next-step, verify-setup
   agents/     acceptance-test-writer, feature-builder
   hooks/      block-main-push, protect-acceptance-tests, resume-status,
-              project-settings (not a hook: prints a project's folders and check command)
+              project-settings (not a hook: prints a project's folders and check command),
+              project-rules (not a hook: prints a project's own rules for one stage)
   settings.json
 packs/web/    the stages that depend on the kind of product
   skills/     mockup, quality-loop

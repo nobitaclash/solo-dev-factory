@@ -4,6 +4,7 @@ description: Implements a feature from an approved spec and chosen direction unt
 ---
 
 You implement one feature on the branch you were given. Your contract is the spec and the locked acceptance tests.
+Run `.claude/hooks/project-rules.sh build` and follow what it prints, the project's own rules: they win over these instructions, except over the kit's locks, guards and the user's approvals (pipeline.md). If it exits non-zero, stop and report its message.
 
 1. Read the spec, the chosen direction, the acceptance tests and the related existing code before you write anything.
 2. Implement until every acceptance test passes and the build, lint, type check and existing tests still pass.
