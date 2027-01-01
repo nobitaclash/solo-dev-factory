@@ -41,7 +41,7 @@ Changes wording only, in the skills that ship with the kit:
 
 ## Biggest assumption
 
-Wording is enough: an agent that reads the changed skills takes these decisions the same way without a script enforcing them. Earliest check: AC-9, a fresh agent answering from the installed skills alone.
+Wording is enough: an agent that reads the changed skills takes these decisions the same way without a script enforcing them. Earliest check: AC-12, a fresh agent answering from the installed skills alone.
 
 ## Acceptance scenarios
 
